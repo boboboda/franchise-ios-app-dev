@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		6321BB122E7C34A800DCEE64 /* RealmSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 6321BB112E7C34A800DCEE64 /* RealmSwift */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		6321BA5B2E78F74100DCEE64 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6321BB122E7C34A800DCEE64 /* RealmSwift in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = farnchiseApp;
 			packageProductDependencies = (
+				6321BB112E7C34A800DCEE64 /* RealmSwift */,
 			);
 			productName = farnchiseApp;
 			productReference = 6321BA4A2E78F74000DCEE64 /* farnchiseApp.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = 6321BA412E78F74000DCEE64;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6321BB0E2E7C2AC700DCEE64 /* XCRemoteSwiftPackageReference "realm-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6321BA4B2E78F74000DCEE64 /* Products */;
 			projectDirPath = "";
@@ -558,6 +567,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		6321BB0E2E7C2AC700DCEE64 /* XCRemoteSwiftPackageReference "realm-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/realm/realm-swift";
+			requirement = {
+				branch = master;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		6321BB112E7C34A800DCEE64 /* RealmSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6321BB0E2E7C2AC700DCEE64 /* XCRemoteSwiftPackageReference "realm-swift" */;
+			productName = RealmSwift;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 6321BA422E78F74000DCEE64 /* Project object */;
 }

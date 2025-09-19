@@ -181,11 +181,11 @@ struct SignUpView: View {
     // MARK: - 액션 함수
     private func handleSignUp() {
         let signUpRequest = SignUpRequest(
-            name: name,
             email: email,
             password: password,
+            name: name,
             phone: phone,
-            userType: selectedUserType,
+            userType: selectedUserType,  // ← 이 부분 수정
             termsAgreed: termsAgreed,
             marketingAgreed: marketingAgreed
         )
