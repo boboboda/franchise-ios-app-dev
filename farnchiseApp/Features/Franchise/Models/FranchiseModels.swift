@@ -70,12 +70,14 @@ struct FranchiseData: Identifiable {
     let updatedAt: String
 }
 
+
 // 카테고리 데이터
 struct CategoryData: Identifiable {
-    let id = UUID()
+    var id: String { name }  // name을 ID로 사용
     let name: String
     let count: Int
 }
+
 
 // 페이징 응답
 struct PagingResponse<T> {
@@ -199,3 +201,5 @@ extension CategoryData {
         CategoryData(name: "치킨·피자", count: 100)
     ]
 }
+
+

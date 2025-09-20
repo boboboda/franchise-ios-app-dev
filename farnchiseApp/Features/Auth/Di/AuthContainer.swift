@@ -10,9 +10,10 @@ class AuthContainer {
         TokenManager()
     }()
     
-    private lazy var realmManager: RealmManager = {
-        RealmManager()
-    }()
+    // ✅ 수정: RealmManager.shared 싱글톤 사용
+    private var realmManager: RealmManager {
+        return RealmManager.shared
+    }
     
     private lazy var authService: AuthServiceProtocol = {
         AuthService(networkManager: networkManager)

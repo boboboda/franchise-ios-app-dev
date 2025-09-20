@@ -1,7 +1,9 @@
+// farnchiseApp/App/ContentView.swift
 import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
+    @State private var showAdminTools = false
     
     var body: some View {
         Group {
@@ -9,8 +11,29 @@ struct ContentView: View {
             case .initial:
                 SplashView()
                 
-            case .authenticated:
-                FranchiseNavigationView()
+            case .authenticated(let user):
+                VStack {
+                    FranchiseNavigationView()
+                    
+                    // Admin 전용 관리자 도구 버튼 (하단에 표시)
+                    if user.role.lowercased() == "admin" {
+                        Button {
+                            showAdminTools = true
+                        } label: {
+                            HStack {
+                                Image(systemName: "gearshape.2")
+                                Text("관리자 도구")
+                            }
+                            .font(.caption)
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Color.blue)
+                            .cornerRadius(20)
+                        }
+                        .padding(.bottom, 10)
+                    }
+                }
                 
             case .unauthenticated, .error:
                 AuthNavigationView()
@@ -20,5 +43,8 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut, value: authViewModel.authState)
+        .sheet(isPresented: $showAdminTools) {
+            AdminToolsView()
+        }
     }
 }
