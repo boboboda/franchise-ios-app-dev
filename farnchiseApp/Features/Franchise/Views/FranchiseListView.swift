@@ -1,32 +1,42 @@
-// FranchiseListView.swift - 드롭다운 메뉴로 수정된 버전
+// FranchiseListView.swift
 import SwiftUI
 
 struct FranchiseListView: View {
+    // MARK: - Callbacks
     let onCardTap: (Int) -> Void
     let onLogout: () -> Void
+    let onNavigateToAdmin: () -> Void
     
+    // MARK: - Dependencies
+    @EnvironmentObject var authViewModel: AuthViewModel
+    @EnvironmentObject var viewModel: FranchiseViewModel
+    
+    // MARK: - UI State
     @State private var searchText = ""
     @State private var selectedCategory = "전체"
     @State private var sortOption = FranchiseSortOption.recent
     @State private var showMenu = false
-    @State private var franchises: [FranchiseData] = []
-    @State private var categories: [CategoryData] = []
-    @State private var isLoading = false
-    @State private var isLoadingMore = false
-    @State private var hasMorePages = true
-    @State private var currentPage = 1
+    @State private var showProfileDetail = false
+    @State private var showDeleteAlert = false
     
-    // 필터링된 프랜차이즈 리스트
+    // MARK: - Computed Properties
+    var currentUser: User? {
+        if case .authenticated(let user) = authViewModel.authState {
+            return user
+        }
+        return nil
+    }
+    
     var filteredFranchises: [FranchiseData] {
         let categoryFiltered = selectedCategory == "전체"
-            ? franchises
-            : franchises.filter { $0.category == selectedCategory }
+            ? viewModel.franchises
+            : viewModel.franchises.filter { $0.category == selectedCategory }
         
         let searchFiltered = searchText.isEmpty
             ? categoryFiltered
             : categoryFiltered.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
         
-        return searchFiltered.sorted { (first: FranchiseData, second: FranchiseData) -> Bool in
+        return searchFiltered.sorted { (first, second) in
             switch sortOption {
             case .recent:
                 return first.createdAt > second.createdAt
@@ -40,78 +50,112 @@ struct FranchiseListView: View {
         }
     }
     
+    // MARK: - Initialization
+    init(
+        onCardTap: @escaping (Int) -> Void,
+        onLogout: @escaping () -> Void,
+        onNavigateToAdmin: @escaping () -> Void
+    ) {
+        self.onCardTap = onCardTap
+        self.onLogout = onLogout
+        self.onNavigateToAdmin = onNavigateToAdmin
+    }
+    
+    // MARK: - Body
     var body: some View {
         ZStack {
-            NavigationView {
-                VStack(spacing: 0) {
-                    // 검색바
-                    searchSection
-                    
-                    // 필터 및 정렬
-                    filterAndSortSection
-                    
-                    Divider()
-                    
-                    // 프랜차이즈 그리드
-                    franchiseGridView
-                }
-                .background(Color(hex: "F5F5F5"))
-                .refreshable {
-                    await refreshData()
-                }
-                .overlay(
-                    // 사이드 메뉴 배경
-                    Color.black.opacity(showMenu ? 0.3 : 0)
-                        .ignoresSafeArea()
-                        .onTapGesture {
-                            withAnimation(.easeInOut(duration: 0.3)) {
-                                showMenu = false
-                            }
-                        }
-                        .allowsHitTesting(showMenu)
-                )
-                .overlay(
-                    // 사이드 메뉴
-                    CategorySideMenu(
-                        categories: categories,
-                        selectedCategory: selectedCategory,
-                        onCategorySelected: { category in
-                            selectedCategory = category
-                            withAnimation(.easeInOut(duration: 0.3)) {
-                                showMenu = false
-                            }
-                        },
-                        onDismiss: {
-                            withAnimation(.easeInOut(duration: 0.3)) {
-                                showMenu = false
-                            }
-                        }
-                    )
-                    .offset(x: showMenu ? 0 : -280)
+            VStack(spacing: 0) {
+                searchSection
+                filterAndSortSection
+                Divider()
+                franchiseGridView
+            }
+            .background(Color(hex: "F5F5F5"))
+            .refreshable {
+                await viewModel.refresh(
+                    category: selectedCategory,
+                    sortOrder: sortOption.apiSortOrder
                 )
             }
-            .navigationTitle("프랜차이즈365")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button(action: {
+            
+            if showMenu {
+                Color.black.opacity(0.3)
+                    .ignoresSafeArea()
+                    .onTapGesture {
                         withAnimation(.easeInOut(duration: 0.3)) {
-                            showMenu.toggle()
+                            showMenu = false
                         }
-                    }) {
-                        Image(systemName: "line.horizontal.3")
-                            .foregroundColor(Color(hex: "374151"))
+                    }
+            }
+            
+            CategorySideMenu(
+                categories: viewModel.categories,
+                selectedCategory: selectedCategory,
+                onCategorySelected: { category in
+                    selectedCategory = category
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        showMenu = false
+                    }
+                    Task {
+                        await viewModel.changeCategory(
+                            to: category,
+                            sortOrder: sortOption.apiSortOrder
+                        )
+                    }
+                },
+                onDismiss: {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        showMenu = false
                     }
                 }
-                
-                // 드롭다운 메뉴로 변경된 부분
-                ToolbarItem(placement: .navigationBarTrailing) {
+            )
+            .offset(x: showMenu ? 0 : -280)
+        }
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        showMenu.toggle()
+                    }
+                }) {
+                    Image(systemName: "line.horizontal.3")
+                        .foregroundColor(Color(hex: "374151"))
+                }
+            }
+            
+            ToolbarItem(placement: .principal) {
+                Text("프랜차이즈365")
+                    .font(.headline)
+                    .fontWeight(.bold)
+            }
+            
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if let user = currentUser {
                     Menu {
-                        Button(action: {
-                            // 프로필 액션 (필요시 추가)
-                            print("프로필 선택됨")
-                        }) {
-                            Label("프로필", systemImage: "person.circle")
+                        Section {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(user.name)
+                                    .font(.headline)
+                                Text(user.email)
+                                    .font(.caption)
+                                Text(user.phone)
+                                    .font(.caption)
+                            }
+                        }
+                        
+                        Divider()
+                        
+                        Button(action: { showProfileDetail = true }) {
+                            Label("내 정보", systemImage: "person.circle")
+                        }
+                        
+                        if user.role.lowercased() == "admin" {
+                            Divider()
+                            Button(action: onNavigateToAdmin) {
+                                Label("관리자 도구", systemImage: "gearshape.2.fill")
+                            }
                         }
                         
                         Divider()
@@ -119,19 +163,50 @@ struct FranchiseListView: View {
                         Button(action: onLogout) {
                             Label("로그아웃", systemImage: "arrow.right.square")
                         }
+                        
+                        Button(role: .destructive, action: { showDeleteAlert = true }) {
+                            Label("회원 탈퇴", systemImage: "person.crop.circle.badge.minus")
+                        }
+                        
                     } label: {
-                        Image(systemName: "person.circle")
-                            .foregroundColor(Color(hex: "374151"))
+                        HStack(spacing: 4) {
+                            Image(systemName: "person.circle.fill")
+                                .font(.system(size: 20))
+                            if user.role.lowercased() == "admin" {
+                                Image(systemName: "crown.fill")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.yellow)
+                            }
+                        }
+                        .foregroundColor(Color(hex: "374151"))
                     }
                 }
             }
         }
         .onAppear {
-            loadInitialData()
+            Task {
+                await viewModel.loadInitialData(
+                    category: selectedCategory,
+                    sortOrder: sortOption.apiSortOrder
+                )
+            }
+        }
+        .sheet(isPresented: $showProfileDetail) {
+            ProfileDetailView()
+        }
+        .alert("회원 탈퇴", isPresented: $showDeleteAlert) {
+            Button("취소", role: .cancel) { }
+            Button("탈퇴", role: .destructive) {
+                Task {
+                    await deleteAccount()
+                }
+            }
+        } message: {
+            Text("정말로 탈퇴하시겠습니까? 모든 데이터가 삭제되며 복구할 수 없습니다.")
         }
     }
     
-    // MARK: - 검색 섹션
+    // MARK: - Search Section
     private var searchSection: some View {
         HStack {
             HStack {
@@ -142,9 +217,32 @@ struct FranchiseListView: View {
                 TextField("프랜차이즈 이름으로 검색...", text: $searchText)
                     .font(.callout)
                     .foregroundColor(Color(hex: "1F2937"))
+                    .onSubmit {
+                        Task {
+                            if !searchText.isEmpty {
+                                await viewModel.searchFranchises(
+                                    query: searchText,
+                                    sortOrder: sortOption.apiSortOrder
+                                )
+                            } else {
+                                await viewModel.loadInitialData(
+                                    category: selectedCategory,
+                                    sortOrder: sortOption.apiSortOrder
+                                )
+                            }
+                        }
+                    }
                 
                 if !searchText.isEmpty {
-                    Button(action: { searchText = "" }) {
+                    Button(action: {
+                        searchText = ""
+                        Task {
+                            await viewModel.loadInitialData(
+                                category: selectedCategory,
+                                sortOrder: sortOption.apiSortOrder
+                            )
+                        }
+                    }) {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundColor(Color(hex: "9CA3AF"))
                             .font(.system(size: 16))
@@ -165,16 +263,15 @@ struct FranchiseListView: View {
         .background(Color(hex: "F5F5F5"))
     }
     
-    // MARK: - 필터 및 정렬 섹션
+    // MARK: - Filter & Sort Section
     private var filterAndSortSection: some View {
         HStack {
-            // 카테고리 필터 표시
             HStack(spacing: 8) {
                 Image(systemName: "line.horizontal.3.decrease")
                     .font(.caption)
                     .foregroundColor(Color(hex: "6B7280"))
                 
-                Text("\(selectedCategory) (\(filteredFranchises.count)개)")
+                Text("\(selectedCategory) (\(viewModel.totalElements)개)")
                     .font(.callout)
                     .fontWeight(.medium)
                     .foregroundColor(Color(hex: "374151"))
@@ -182,8 +279,15 @@ struct FranchiseListView: View {
             
             Spacer()
             
-            // 정렬 버튼
-            Button(action: { toggleSortOption() }) {
+            Button(action: {
+                toggleSortOption()
+                Task {
+                    await viewModel.changeSortOrder(
+                        to: sortOption.apiSortOrder,
+                        category: selectedCategory
+                    )
+                }
+            }) {
                 HStack(spacing: 4) {
                     Image(systemName: sortOption.iconName)
                         .font(.caption)
@@ -202,117 +306,99 @@ struct FranchiseListView: View {
         .background(Color.white)
     }
     
-    // MARK: - 프랜차이즈 그리드 뷰
+    // MARK: - Franchise Grid View
     private var franchiseGridView: some View {
         ScrollView {
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 8),
-                ],
-                spacing: 16
-            ) {
-                ForEach(filteredFranchises, id: \.id) { franchise in
-                    FranchiseCard(franchise: franchise) {
-                        onCardTap(franchise.id)
+            if viewModel.isLoading {
+                VStack {
+                    Spacer()
+                    ProgressView("데이터를 불러오는 중...")
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let errorMessage = viewModel.errorMessage {
+                VStack(spacing: 16) {
+                    Spacer()
+                    
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: 50))
+                        .foregroundColor(.red)
+                    
+                    Text(errorMessage)
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.secondary)
+                    
+                    Button("다시 시도") {
+                        viewModel.clearError()
+                        Task {
+                            await viewModel.loadInitialData(
+                                category: selectedCategory,
+                                sortOrder: sortOption.apiSortOrder
+                            )
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    
+                    Spacer()
+                }
+                .padding()
+            } else if viewModel.franchises.isEmpty {
+                VStack(spacing: 16) {
+                    Spacer()
+                    
+                    Image(systemName: "tray")
+                        .font(.system(size: 50))
+                        .foregroundColor(.gray)
+                    
+                    Text(searchText.isEmpty ? "프랜차이즈가 없습니다" : "검색 결과가 없습니다")
+                        .foregroundColor(.secondary)
+                    
+                    Spacer()
+                }
+            } else {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8)],
+                    spacing: 16
+                ) {
+                    ForEach(filteredFranchises, id: \.id) { franchise in
+                        FranchiseCard(franchise: franchise) {
+                            onCardTap(franchise.id)
+                        }
+                        .onAppear {
+                            Task {
+                                await viewModel.loadMoreIfNeeded(currentItem: franchise)
+                            }
+                        }
+                    }
+                    
+                    if viewModel.isLoadingMore {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                                .scaleEffect(0.8)
+                            Text("더 불러오는 중...")
+                                .font(.caption)
+                                .foregroundColor(.gray)
+                            Spacer()
+                        }
+                        .padding()
                     }
                 }
-                
-                // 무한 스크롤 로딩
-                if isLoadingMore && hasMorePages {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .scaleEffect(0.8)
-                        Text("더 불러오는 중...")
-                            .font(.caption)
-                            .foregroundColor(.gray)
-                        Spacer()
-                    }
-                    .padding()
-                    .onAppear {
-                        loadMoreData()
-                    }
-                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
         }
     }
     
-    // MARK: - 데이터 로딩 메서드들
-    private func loadInitialData() {
-        guard !isLoading else { return }
+    // MARK: - Private Methods
+    private func deleteAccount() async {
+        guard let user = currentUser else { return }
         
-        isLoading = true
-        Task {
-            await loadCategories()
-            await loadFranchises()
-            isLoading = false
-        }
-    }
-    
-    private func loadCategories() async {
-        categories = [
-            CategoryData(name: "전체", count: 1200),     // count 수정
-            CategoryData(name: "음식", count: 450),
-            CategoryData(name: "카페", count: 280),
-            CategoryData(name: "편의점", count: 120),
-            CategoryData(name: "교육", count: 95),
-            CategoryData(name: "뷰티", count: 180),
-            CategoryData(name: "패션", count: 65),
-            CategoryData(name: "서비스", count: 140)
-        ]
-    }
-    
-    private func loadFranchises() async {
-        let mockData = (1...20).map { index in
-            FranchiseData(
-                id: index,
-                name: "프랜차이즈 \(index)",
-                brandName: "브랜드 \(index)",
-                category: categories.randomElement()?.name ?? "음식",
-                ceo: "대표자 \(index)",
-                businessType: "법인",
-                establishedDate: "2020-01-01",
-                registrationNumber: "123-45-6789\(index)",
-                address: "서울시 강남구",
-                phone: "02-1234-567\(index)",
-                status: .stable,
-                imageUrl: nil,
-                totalStores: Int.random(in: 10...500),
-                directStores: Int.random(in: 1...50),
-                franchiseStores: Int.random(in: 10...450),
-                createdAt: "2024-01-0\(min(index, 9))",
-                updatedAt: "2024-01-0\(min(index, 9))"
-            )
-        }
-        
-        if currentPage == 1 {
-            franchises = mockData
-        } else {
-            franchises.append(contentsOf: mockData)
-        }
-    }
-    
-    private func refreshData() async {
-        currentPage = 1
-        hasMorePages = true
-        await loadFranchises()
-    }
-    
-    private func loadMoreData() {
-        guard !isLoadingMore && hasMorePages else { return }
-        
-        isLoadingMore = true
-        currentPage += 1
-        
-        Task {
-            await loadFranchises()
-            isLoadingMore = false
-            
-            if currentPage >= 5 {
-                hasMorePages = false
-            }
+        do {
+            try await authViewModel.deleteAccount(userId: user.id)
+            print("✅ 회원 탈퇴 완료")
+        } catch {
+            print("❌ 회원 탈퇴 실패: \(error)")
         }
     }
     
@@ -330,6 +416,7 @@ struct FranchiseListView: View {
     }
 }
 
+// MARK: - Sort Options
 enum FranchiseSortOption: CaseIterable {
     case recent
     case alphabetical
@@ -353,18 +440,14 @@ enum FranchiseSortOption: CaseIterable {
         case .ratingDesc: return "star"
         }
     }
-}
-
-// MARK: - 프리뷰
-struct FranchiseListView_Previews: PreviewProvider {
-    static var previews: some View {
-        FranchiseListView(
-            onCardTap: { id in
-                print("Card tapped: \(id)")
-            },
-            onLogout: {
-                print("Logout")
-            }
-        )
+    
+    // API sortOrder 매핑
+    var apiSortOrder: String {
+        switch self {
+        case .recent: return "desc"  // 최신순 = 내림차순
+        case .alphabetical: return "asc"  // 가나다순 = 오름차순
+        case .popularityDesc: return "desc"  // 인기순 = 내림차순
+        case .ratingDesc: return "desc"  // 평점순 = 내림차순
+        }
     }
 }

@@ -2,16 +2,20 @@
 import Foundation
 
 class AuthRepository: AuthRepositoryProtocol {
+   
+    
+    
+    
     private let authService: AuthServiceProtocol
     private let tokenManager: TokenManager
-    private let realmManager: RealmManager
+    private let authLocalDataSource: AuthLocalDataSource
     
     init(authService: AuthServiceProtocol,
          tokenManager: TokenManager,
-         realmManager: RealmManager) {
+         authLocalDataSource: AuthLocalDataSource) {
         self.authService = authService
         self.tokenManager = tokenManager
-        self.realmManager = realmManager
+        self.authLocalDataSource = authLocalDataSource
         print("📦 AuthRepository 생성됨")
     }
     
@@ -19,11 +23,24 @@ class AuthRepository: AuthRepositoryProtocol {
         if !tokenManager.isTokenValid() {
             print("🔑 토큰 없음 또는 만료됨 - 로컬 데이터 정리")
             tokenManager.clearToken()
-            realmManager.clearAllUsers()
+            authLocalDataSource.deleteAllUser()
         } else {
             print("🔑 유효한 토큰 발견")
         }
     }
+    
+    func deleteAllUser() async throws {
+        authLocalDataSource.deleteAllUser()
+    }
+    
+    
+    
+    func deleteUser(userId: String) async throws {
+           // ========================================
+           // 📌 Realm 데이터베이스에서 사용자 삭제
+        // ========================================
+        await authLocalDataSource.deleteUserById(userId)
+       }
     
     func isLoggedIn() -> Bool {
         return tokenManager.isTokenValid()
@@ -36,7 +53,7 @@ class AuthRepository: AuthRepositoryProtocol {
         }
         
         // 1. 로컬(Realm)에서 먼저 조회
-        if let localUser = realmManager.getUser() {
+        if let localUser = authLocalDataSource.getUser() {
             print("👤 로컬에서 사용자 정보 조회: \(localUser.email)")
             return localUser
         }
@@ -46,7 +63,7 @@ class AuthRepository: AuthRepositoryProtocol {
             let response = try await authService.getCurrentUser(token: token)
             if response.success, let userData = response.data?.user {
                 let user = userData.toDomainModel()
-                realmManager.saveUser(user)
+                authLocalDataSource.saveUser(user)
                 print("🌐 API에서 사용자 정보 조회 및 저장: \(user.email)")
                 return user
             }
@@ -56,7 +73,7 @@ class AuthRepository: AuthRepositoryProtocol {
             // 토큰이 만료된 경우 로컬 정리
             if case NetworkError.unauthorized = error {
                 tokenManager.clearToken()
-                realmManager.clearAllUsers()
+                
             }
         }
         
@@ -72,7 +89,7 @@ class AuthRepository: AuthRepositoryProtocol {
                 
                 // 토큰과 사용자 정보 저장
                 tokenManager.saveToken(authData.token)
-                realmManager.saveUser(user)
+                authLocalDataSource.saveUser(user)
                 
                 print("✅ 로그인 성공: \(user.email)")
                 return .success(user)
@@ -95,7 +112,7 @@ class AuthRepository: AuthRepositoryProtocol {
                 
                 // 토큰과 사용자 정보 저장
                 tokenManager.saveToken(authData.token)
-                realmManager.saveUser(user)
+                authLocalDataSource.saveUser(user)
                 
                 print("✅ 회원가입 성공: \(user.email)")
                 return .success(user)
@@ -123,7 +140,7 @@ class AuthRepository: AuthRepositoryProtocol {
             
             // 로컬 데이터 정리
             tokenManager.clearToken()
-            realmManager.clearAllUsers()
+            authLocalDataSource.deleteAllUser()
             
             print("✅ 로그아웃 완료")
             return .success(())
@@ -144,7 +161,7 @@ class AuthRepository: AuthRepositoryProtocol {
             
             if response.success {
                 // 로컬 사용자 정보도 업데이트
-                if let currentUser = realmManager.getUser() {
+                if let currentUser = authLocalDataSource.getUser() {
                     let updatedUser = User(
                         id: currentUser.id,
                         email: currentUser.email,
@@ -157,7 +174,7 @@ class AuthRepository: AuthRepositoryProtocol {
                         marketingAgreed: currentUser.marketingAgreed,
                         autoLoginState: currentUser.autoLoginState
                     )
-                    realmManager.updateUser(updatedUser)
+                    authLocalDataSource.updateUser(updatedUser)
                 }
                 
                 print("✅ FCM 토큰 업데이트 성공")
@@ -182,7 +199,7 @@ class AuthRepository: AuthRepositoryProtocol {
             
             if response.success {
                 // 로컬 사용자 정보도 업데이트
-                if let currentUser = realmManager.getUser() {
+                if let currentUser = authLocalDataSource.getUser() {
                     let updatedUser = User(
                         id: currentUser.id,
                         email: currentUser.email,
@@ -195,7 +212,7 @@ class AuthRepository: AuthRepositoryProtocol {
                         marketingAgreed: currentUser.marketingAgreed,
                         autoLoginState: autoLogin
                     )
-                    realmManager.updateUser(updatedUser)
+                    authLocalDataSource.updateUser(updatedUser)
                 }
                 
                 print("✅ 자동 로그인 설정 업데이트 성공")

@@ -25,4 +25,8 @@ protocol AuthRepositoryProtocol {
     
     /// 자동 로그인 설정 변경
     func updateAutoLoginState(_ autoLogin: Bool) async -> Result<Void, Error>
+    
+    func deleteUser(userId: String) async throws
+    
+    func deleteAllUser() async throws
 }

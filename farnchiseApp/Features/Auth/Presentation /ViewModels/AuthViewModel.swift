@@ -113,6 +113,25 @@ class AuthViewModel: ObservableObject {
         await initializeAuth()
     }
     
+    
+    func deleteAllUser() async {
+        do {
+           try await authRepository.deleteAllUser()
+        } catch {
+            print("❌ deleteAllUser 에러: \(error)")
+        }
+        
+    }
+    
+    func deleteById(userId: String) async {
+        do {
+            try await authRepository.deleteUser(userId: userId)
+        } catch {
+            print("❌ deleteById 에러: \(error)")
+        }
+    }
+    
+    
     // MARK: - Private Methods
     
     private func initializeAuth() async {
@@ -133,6 +152,29 @@ class AuthViewModel: ObservableObject {
             authState = .unauthenticated
         }
     }
+    
+    
+    @MainActor
+        func deleteAccount(userId: String) async throws {
+            // 1. 로딩 상태로 변경
+            authState = .loading
+            
+            do {
+                // 2. 로컬 데이터베이스에서 사용자 삭제
+                try await authRepository.deleteUser(userId: userId)
+                
+                // 3. 인증 상태를 미인증으로 변경
+                authState = .unauthenticated
+                
+                print("✅ 회원 탈퇴 성공: \(userId)")
+                
+            } catch {
+                // 4. 에러 발생 시 에러 상태로 변경
+                authState = .error(error.localizedDescription)
+                print("❌ 회원 탈퇴 실패: \(error)")
+                throw error
+            }
+        }
 }
 
 

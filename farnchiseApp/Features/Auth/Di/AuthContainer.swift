@@ -10,10 +10,11 @@ class AuthContainer {
         TokenManager()
     }()
     
-    // ✅ 수정: RealmManager.shared 싱글톤 사용
-    private var realmManager: RealmManager {
-        return RealmManager.shared
-    }
+   
+    private lazy var authLocalDataSource: AuthLocalDataSource = {
+          AuthLocalDataSource()
+      }()
+    
     
     private lazy var authService: AuthServiceProtocol = {
         AuthService(networkManager: networkManager)
@@ -23,7 +24,7 @@ class AuthContainer {
         AuthRepository(
             authService: authService,
             tokenManager: tokenManager,
-            realmManager: realmManager
+            authLocalDataSource: authLocalDataSource
         )
     }()
     
@@ -83,7 +84,7 @@ class AuthContainer {
     #if DEBUG
     func resetAllData() {
         tokenManager.clearToken()
-        realmManager.clearAllUsers()
+        authLocalDataSource.deleteAllUser()
         print("🗑️ Auth 데이터 리셋 완료")
     }
     #endif

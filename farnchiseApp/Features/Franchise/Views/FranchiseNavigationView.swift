@@ -1,33 +1,71 @@
-// FranchiseNavigationView.swift - 수정된 버전
+// FranchiseNavigationView.swift
 import SwiftUI
 
 struct FranchiseNavigationView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
+    @StateObject var franchiseViewModel: FranchiseViewModel
     @State private var navigationPath = NavigationPath()
+    @State private var navigateToAdmin = false
+    
+    let diContainer: DIContainer
+    
+    init(diContainer: DIContainer) {
+        self.diContainer = diContainer
+        _franchiseViewModel = StateObject(
+                    wrappedValue: diContainer.makeFranchiseViewModel()
+                )
+
+    }
     
     var body: some View {
         NavigationStack(path: $navigationPath) {
-            // 기존 FranchiseListView를 콜백으로 연결
-            FranchiseListView(
-                onCardTap: { franchiseId in
-                    // 상세 화면으로 네비게이션
-                    navigationPath.append(franchiseId)
-                },
-                onLogout: {
-                    Task {
-                        await authViewModel.logout()
-                    }
+            FranchiseListViewWrapper(
+                diContainer: diContainer,
+                navigationPath: $navigationPath,
+                navigateToAdmin: $navigateToAdmin,
+                franchiseViewModel: franchiseViewModel
+            )
+            .environmentObject(authViewModel)
+            .environmentObject(franchiseViewModel)
+        }
+    }
+}
+
+@MainActor
+private struct FranchiseListViewWrapper: View {
+    let diContainer: DIContainer  // ✅ 변경
+    @Binding var navigationPath: NavigationPath
+    @Binding var navigateToAdmin: Bool
+    @EnvironmentObject var authViewModel: AuthViewModel
+    @ObservedObject var franchiseViewModel: FranchiseViewModel
+    
+    
+    var body: some View {
+        FranchiseListView(
+            onCardTap: { franchiseId in
+                navigationPath.append(franchiseId)
+            },
+            onLogout: {
+                Task {
+                    await authViewModel.logout()
+                }
+            },
+            onNavigateToAdmin: {
+                navigateToAdmin = true
+            }
+        )
+        .environmentObject(franchiseViewModel)
+        .navigationDestination(for: Int.self) { franchiseId in
+            FranchiseDetailView(
+                franchiseId: franchiseId,
+                onBackClick: {
+                    navigationPath.removeLast()
                 }
             )
-            .navigationDestination(for: Int.self) { franchiseId in
-                // 기존 FranchiseDetailView 사용 (만들어져 있다면)
-                FranchiseDetailView(
-                    franchiseId: franchiseId,
-                    onBackClick: {
-                        navigationPath.removeLast()
-                    }
-                )
-            }
+        }
+        .navigationDestination(isPresented: $navigateToAdmin) {
+            AdminToolsMainView()
+                .environmentObject(franchiseViewModel)
         }
     }
 }

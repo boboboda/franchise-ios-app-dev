@@ -20,7 +20,7 @@ struct FranchiseHubApp: App {
         WindowGroup {
             Group {
                 if let authViewModel = authViewModel {
-                    ContentView()
+                    ContentView(diContainer: diContainer)
                         .environmentObject(authViewModel)
                 } else {
                     // AuthViewModel이 생성되기 전까지 로딩 표시

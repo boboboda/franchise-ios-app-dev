@@ -1,4 +1,4 @@
-// Core/DI/DIContainer.swift - 수정된 버전
+// Core/DI/DIContainer.swift
 import Foundation
 
 enum AppEnvironment {
@@ -21,6 +21,7 @@ class DIContainer {
     let environment: AppEnvironment
     
     // MARK: - Feature Containers
+    // ✅ authContainer 추가
     lazy var authContainer: AuthContainer = {
         return AuthContainer(
             networkManager: networkManager,
@@ -28,9 +29,13 @@ class DIContainer {
         )
     }()
     
-    // 나중에 추가할 다른 모듈들
-    // lazy var franchiseContainer: FranchiseContainer = { ... }()
-    // lazy var profileContainer: ProfileContainer = { ... }()
+    // ✅ FranchiseContainer 추가
+    lazy var franchiseContainer: FranchiseContainer = {
+        return FranchiseContainer(
+            networkManager: networkManager,
+            environment: environment
+        )
+    }()
     
     // MARK: - Core Dependencies
     lazy var networkManager: NetworkManager = {
@@ -80,10 +85,6 @@ class DIContainer {
         // 2. NetworkManager 초기화
         _ = networkManager
         
-        // 3. 기타 Core 컴포넌트들 (필요시 추가)
-        // setupAnalytics()
-        // setupCrashReporting()
-        
         print("✅ Core 컴포넌트 초기화 완료")
     }
     
@@ -93,9 +94,8 @@ class DIContainer {
         // Auth Container 초기화
         authContainer.initialize()
         
-        // 나중에 추가할 다른 Feature들
-        // franchiseContainer.initialize()
-        // profileContainer.initialize()
+        // ✅ Franchise Container 초기화
+        franchiseContainer.initialize()
         
         print("✅ Feature Container 초기화 완료")
     }
@@ -104,14 +104,15 @@ class DIContainer {
         print("📊 === 초기화 현황 ===")
         print("🌐 네트워크: \(networkManager.baseURL)")
         print("🔐 인증: 초기화됨")
+        print("🏪 프랜차이즈: 초기화됨")  // ✅ 추가
         print("💾 Realm: 전역 설정 완료")
         print("🏗️ 환경: \(environment)")
         print("=====================")
     }
     
-    // MARK: - Factory Methods (ViewModels) - @MainActor 함수로 변경
+    // MARK: - Factory Methods (ViewModels)
     
-    /// AuthViewModel 생성 - AuthContainer 거치지 않고 직접 생성
+    /// AuthViewModel 생성
     @MainActor
     func makeAuthViewModel() -> AuthViewModel {
         return AuthViewModel(
@@ -120,9 +121,11 @@ class DIContainer {
         )
     }
     
-    // 나중에 추가할 다른 ViewModel Factory들
-    // func makeFranchiseListViewModel() -> FranchiseListViewModel { ... }
-    // func makeProfileViewModel() -> ProfileViewModel { ... }
+    /// ✅ FranchiseViewModel 생성
+    @MainActor
+    func makeFranchiseViewModel() -> FranchiseViewModel {
+        return franchiseContainer.makeFranchiseViewModel()
+    }
     
     // MARK: - Development Helpers
     
@@ -130,6 +133,7 @@ class DIContainer {
     /// 개발용 전체 데이터 리셋
     func resetAllData() {
         authContainer.resetAllData()
+        // franchiseContainer.resetAllData() // 나중에 추가
         print("🗑️ 전체 앱 데이터 리셋 완료")
     }
     #endif
@@ -141,6 +145,7 @@ class DIContainer {
         
         // Feature Container 정리
         authContainer.cleanup()
+        franchiseContainer.cleanup()  // ✅ 추가
         
         print("✅ DIContainer 정리 완료")
     }

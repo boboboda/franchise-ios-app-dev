@@ -178,8 +178,14 @@ struct FranchiseCard: View {
     
     // MARK: - 유틸리티 함수
     private func extractLocation(from address: String) -> String {
-        let components = address.components(separatedBy: " ")
-        return components.prefix(2).joined(separator: " ")
+        // 1. 우편번호 제거 (extractCleanAddress 사용)
+        let cleanAddress = address.extractCleanAddress()
+        
+        // 2. 시/도 + 구/군만 추출
+        let components = cleanAddress.components(separatedBy: " ")
+        let location = components.prefix(2).joined(separator: " ")
+        
+        return location.isEmpty ? "주소 정보 없음" : location
     }
 }
 
