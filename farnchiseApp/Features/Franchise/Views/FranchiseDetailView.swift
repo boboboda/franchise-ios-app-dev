@@ -4,6 +4,7 @@ struct FranchiseDetailView: View {
     let franchiseId: Int
     let onBackClick: () -> Void
     
+    @EnvironmentObject var viewModel: FranchiseViewModel
     @State private var selectedTab: DetailTab = .overview
     @State private var franchise: FranchiseData?
     @State private var isLoading = true
@@ -131,18 +132,25 @@ struct FranchiseDetailView: View {
     
     // MARK: - 데이터 로드
     private func loadFranchiseDetail() {
-        // 실제로는 ViewModel이나 Repository에서 데이터를 가져옴
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            // Mock 데이터에서 해당 프랜차이즈 찾기
-            if let foundFranchise = FranchiseData.mockData.first(where: { $0.id == franchiseId }) {
-                self.franchise = foundFranchise
-                self.isLoading = false
-            } else {
-                self.errorMessage = "해당 ID의 프랜차이즈를 찾을 수 없습니다."
-                self.isLoading = false
-            }
-        }
-    }
+          isLoading = true
+          errorMessage = nil
+          
+          Task {
+              print("🔍 [DetailView] 프랜차이즈 조회: id=\(franchiseId)")
+              
+              let result = await viewModel.getFranchiseDetail(id: franchiseId)
+              
+              if let franchise = result {
+                  self.franchise = franchise
+                  self.isLoading = false
+                  print("✅ [DetailView] 조회 성공: \(franchise.name)")
+              } else {
+                  self.errorMessage = "프랜차이즈 정보를 찾을 수 없습니다."
+                  self.isLoading = false
+                  print("❌ [DetailView] 조회 실패")
+              }
+          }
+      }
 }
 
 // MARK: - 대형 헤더 뷰
@@ -152,25 +160,30 @@ struct LargeHeaderView: View {
     
     var body: some View {
         ZStack {
-            // 배경 그라디언트
-            LinearGradient(
-                gradient: Gradient(colors: [
-                    Color(hex: "2563EB"),
-                    Color(hex: "4F46E5")
-                ]),
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            // ✅ 배경만 SafeArea 무시 (탑바까지 확장)
+            ZStack {
+                // 배경 그라디언트
+                LinearGradient(
+                    gradient: Gradient(colors: [
+                        Color(hex: "2563EB"),
+                        Color(hex: "4F46E5")
+                    ]),
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                
+                // 장식용 원
+                Circle()
+                    .fill(Color.white.opacity(0.1))
+                    .frame(width: 128, height: 128)
+                    .offset(x: 50, y: -50)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
+            .ignoresSafeArea(.all, edges: .top)  // ← 배경만 SafeArea 무시
             
-            // 장식용 원
-            Circle()
-                .fill(Color.white.opacity(0.1))
-                .frame(width: 128, height: 128)
-                .offset(x: 50, y: -50)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            
+            // ✅ 콘텐츠는 SafeArea 존중
             VStack {
-                // 뒤로가기 버튼
+                // 뒤로가기 버튼 (SafeArea 안쪽)
                 HStack {
                     Button(action: onBackClick) {
                         HStack(spacing: 8) {
@@ -185,8 +198,8 @@ struct LargeHeaderView: View {
                     }
                     Spacer()
                 }
-                .padding(.top, 16)
                 .padding(.horizontal, 24)
+                // ❌ .padding(.top, 16) 제거 (자동으로 SafeArea 만큼 떨어짐)
                 
                 Spacer()
                 
@@ -205,8 +218,8 @@ struct LargeHeaderView: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
             }
+            // ← 여기는 SafeArea 존중
         }
-        .ignoresSafeArea(.all, edges: .top)
     }
 }
 

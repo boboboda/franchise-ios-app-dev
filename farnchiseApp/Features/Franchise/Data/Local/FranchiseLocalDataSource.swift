@@ -219,6 +219,8 @@ class FranchiseLocalDataSource {
         realmManager.deleteAll(FranchiseRealmModel.self)
     }
     
+    
+    
     // MARK: - Metadata CRUD
     
     /// 메타데이터 저장
@@ -310,5 +312,40 @@ class FranchiseLocalDataSource {
         print("=============================")
     }
 }
+
+
+// MARK: - 개발/테스트용 메서드
+#if DEBUG
+extension FranchiseLocalDataSource {
+    /// 🧹 모든 데이터 삭제 (테스트용)
+    func deleteAllData() {
+        print("🧹 [LocalDataSource] === 전체 데이터 삭제 시작 ===")
+        
+        do {
+            let realm = try Realm()
+            
+            let franchiseCount = realm.objects(FranchiseRealmModel.self).count
+            let metadataCount = realm.objects(SyncMetadataRealmModel.self).count
+            
+            try realm.write {
+                // 1. 프랜차이즈 데이터 삭제
+                let franchises = realm.objects(FranchiseRealmModel.self)
+                realm.delete(franchises)
+                print("   ✅ 프랜차이즈 \(franchiseCount)개 삭제")
+                
+                // 2. 메타데이터 삭제
+                let metadata = realm.objects(SyncMetadataRealmModel.self)
+                realm.delete(metadata)
+                print("   ✅ 메타데이터 \(metadataCount)개 삭제")
+            }
+            
+            print("✅ [LocalDataSource] === 전체 데이터 삭제 완료 ===")
+            
+        } catch {
+            print("❌ [LocalDataSource] 데이터 삭제 실패: \(error)")
+        }
+    }
+}
+#endif
 
 

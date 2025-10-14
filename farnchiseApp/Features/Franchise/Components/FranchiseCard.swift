@@ -110,7 +110,7 @@ struct FranchiseCard: View {
     private var statsGrid: some View {
         HStack(spacing: 12) {
             StatItem(
-                icon: "person.2",
+                icon: "storefront",
                 value: "\(franchise.totalStores)",
                 label: "전체 매장",
                 iconColor: Color(hex: "3B82F6")

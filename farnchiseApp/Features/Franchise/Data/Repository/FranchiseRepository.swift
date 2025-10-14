@@ -35,8 +35,11 @@ protocol FranchiseRepositoryProtocol {
     
     // 동기화
     func initialSync() async throws
-    func syncRemainingData(progressHandler: ((Int, Int) -> Void)?) async
+    func syncRemainingData(progressHandler: @escaping (Int, Int) -> Void) async
     func applyUpdate(_ updateInfo: UpdateInfo) async throws
+    
+    func getLocalFranchiseCount() -> Int
+    func getLocalMetadata() -> SyncMetadata?
 }
 
 // MARK: - Repository 구현
@@ -74,12 +77,24 @@ class FranchiseRepository: FranchiseRepositoryProtocol {
         let franchises = localDataSource.getFranchises(page: page, size: size, sortOrder: sortOrder)
         let totalCount = localDataSource.getTotalCount()
         
+        // ✅ 메타데이터가 있으면 메타데이터 기준 사용
+        var totalElements = totalCount
+        var totalPages = (totalCount + size - 1) / size
+        
+        if let metadata = localDataSource.getMetadata() {
+            totalElements = metadata.totalElements  // 서버 전체 개수
+            totalPages = metadata.totalPages        // 서버 전체 페이지
+            print("📊 [Repository] 메타데이터 기준 사용:")
+            print("   totalElements: \(totalElements)")
+            print("   totalPages: \(totalPages)")
+        }
+        
         let response = PagingResponse(
             content: franchises,
-            totalElements: totalCount,
-            totalPages: (totalCount + size - 1) / size,
+            totalElements: totalElements,
+            totalPages: totalPages,
             currentPage: page,
-            hasNext: page * size < totalCount,
+            hasNext: page * size < totalCount,  // 로컬 기준
             hasPrevious: page > 1
         )
         
@@ -413,10 +428,10 @@ extension FranchiseRepository {
         // 2. 첫 페이지 다운로드 (최신순 20개)
         print("📥 [Repository] 첫 페이지 다운로드 중...")
         let firstPageResult = await getFranchisesFromServer(
-            page: 1,
-            size: 20,
-            sortOrder: "desc"
-        )
+               page: 1,
+               size: 20,
+               sortOrder: "asc"  // ← 이렇게 변경!
+           )
         
         guard case .success(let firstPage) = firstPageResult else {
             if case .failure(let error) = firstPageResult {
@@ -454,7 +469,7 @@ extension FranchiseRepository {
     
     /// 나머지 데이터 전체 동기화 (백그라운드)
     /// - Parameter progressHandler: 진행률 콜백 (현재페이지, 총페이지)
-    func syncRemainingData(progressHandler: ((Int, Int) -> Void)? = nil) async {
+    func syncRemainingData(progressHandler: ((Int, Int) -> Void)) async {
         print("🔄 [Repository] === 백그라운드 동기화 시작 ===")
         
         // 1. 로컬 메타데이터 확인
@@ -480,51 +495,41 @@ extension FranchiseRepository {
         // 2. 나머지 페이지 다운로드 (2~611)
         for page in (syncedPages + 1)...totalPages {
             do {
-                // 각 페이지 다운로드
                 let pageResult = await getFranchisesFromServer(
                     page: page,
                     size: 20,
-                    sortOrder: "asc"  // 등록순으로 전체 다운로드
+                    sortOrder: "asc"
                 )
                 
                 guard case .success(let pageData) = pageResult else {
-                    print("⚠️ [Repository] 페이지 \(page) 다운로드 실패, 다음 페이지로 계속...")
+                    print("⚠️ [Repository] 페이지 \(page) 다운로드 실패")
                     continue
                 }
                 
-                // 로컬에 저장
                 localDataSource.saveFranchises(pageData.content, page: page)
-                
-                // 메타데이터 업데이트
                 localDataSource.updateSyncedPages(page)
                 
-                // 진행률 콜백 호출
-                progressHandler?(page, totalPages)
+                // ✅ 진행률 콜백 호출 (Optional 체크 불필요)
+                progressHandler(page, totalPages)
                 
-                // 진행 상황 로그 (10페이지마다)
                 if page % 10 == 0 || page == totalPages {
                     let progress = (page * 100) / totalPages
                     print("📥 [Repository] 진행: \(page)/\(totalPages) (\(progress)%)")
                 }
                 
-                // 네트워크 부하 분산 (0.1초 대기)
                 try await Task.sleep(nanoseconds: 100_000_000)
                 
             } catch {
                 print("❌ [Repository] 페이지 \(page) 에러: \(error)")
-                // 에러가 나도 계속 진행
             }
         }
         
-        // 3. 전체 동기화 완료 플래그 설정
         localDataSource.setFullySynced(true)
         
         print("✅ [Repository] === 백그라운드 동기화 완료 ===")
-        print("   총 \(totalPages)페이지 동기화 완료")
-        
-        // 4. 상태 출력
         localDataSource.printStatus()
     }
+    
     
     // MARK: - 증분 업데이트 적용
     
@@ -652,5 +657,36 @@ extension FranchiseRepository {
             localDataSource.saveFranchises(pageData.content, page: page)
             print("✅ [Repository] 페이지 \(page) 업데이트 완료")
         }
+    }
+}
+
+
+#if DEBUG
+extension FranchiseRepository {
+    /// 🧹 로컬 데이터 전체 삭제 (테스트용)
+    func clearAllLocalData() async {
+        print("🧹 [Repository] === 로컬 데이터 전체 삭제 시작 ===")
+        
+        // LocalDataSource의 deleteAll 호출
+        localDataSource.deleteAllData()
+        
+        print("✅ [Repository] === 로컬 데이터 전체 삭제 완료 ===")
+        
+        // 삭제 후 상태 확인
+        localDataSource.printStatus()
+    }
+}
+#endif
+
+// FranchiseRepository.swift 맨 끝에 추가
+extension FranchiseRepository {
+    /// 로컬에 저장된 전체 프랜차이즈 개수 조회
+    func getLocalFranchiseCount() -> Int {
+        return localDataSource.getTotalCount()
+    }
+    
+    /// 로컬 메타데이터 조회
+    func getLocalMetadata() -> SyncMetadata? {
+        return localDataSource.getMetadata()
     }
 }

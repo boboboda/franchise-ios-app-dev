@@ -62,6 +62,7 @@ private struct FranchiseListViewWrapper: View {
                     navigationPath.removeLast()
                 }
             )
+            .environmentObject(franchiseViewModel)
         }
         .navigationDestination(isPresented: $navigateToAdmin) {
             AdminToolsMainView()
