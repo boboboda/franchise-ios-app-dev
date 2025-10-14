@@ -135,23 +135,40 @@ class AuthViewModel: ObservableObject {
     // MARK: - Private Methods
     
     private func initializeAuth() async {
-        do {
-            await authRepository.initialize()
-            
-            let currentUser = await authUseCases.getCurrentUser.execute()
-            
-            if let user = currentUser {
+            do {
+                // 1️⃣ Repository 초기화 (토큰 유효성 확인 및 정리)
+                await authRepository.initialize()
+                
+                // 2️⃣ 토큰이 유효하지 않으면 미인증 상태
+                guard authRepository.isLoggedIn() else {
+                    authState = .unauthenticated
+                    print("🔓 토큰 없음 - 미인증 상태")
+                    return
+                }
+                
+                // 3️⃣ 사용자 정보 가져오기 (로컬 우선, 없으면 서버)
+                guard let user = await authUseCases.getCurrentUser.execute() else {
+                    authState = .unauthenticated
+                    print("🔓 사용자 정보 없음 - 미인증 상태")
+                    return
+                }
+                
+                // 4️⃣ 자동 로그인 상태 확인
+                if !user.autoLoginState {
+                    print("🔒 자동 로그인 OFF - 로그아웃 처리")
+                    await logout()
+                    return
+                }
+                
+                // 5️⃣ 모든 조건 만족 → 자동 로그인 성공
                 authState = .authenticated(user)
-                print("🔐 인증된 사용자 발견: \(user.email)")
-            } else {
+                print("🔐 자동 로그인 성공: \(user.email)")
+                
+            } catch {
+                print("❌ Auth 초기화 에러: \(error)")
                 authState = .unauthenticated
-                print("🔓 인증되지 않은 상태")
             }
-        } catch {
-            print("❌ Auth 초기화 에러: \(error)")
-            authState = .unauthenticated
         }
-    }
     
     
     @MainActor

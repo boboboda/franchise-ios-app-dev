@@ -9,8 +9,13 @@ class FranchiseContainer {
         return FranchiseService(networkManager: networkManager)
     }()
     
+    
+    private lazy var franchiseLocalDataSource: FranchiseLocalDataSource = {
+        FranchiseLocalDataSource()
+      }()
+    
     private lazy var franchiseRepository: FranchiseRepositoryProtocol = {
-        return FranchiseRepository(franchiseService: franchiseService)
+        return FranchiseRepository(franchiseService: franchiseService, localDataSource: franchiseLocalDataSource)
     }()
     
     init(networkManager: NetworkManager, environment: AppEnvironment) {

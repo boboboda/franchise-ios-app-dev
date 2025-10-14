@@ -8,6 +8,7 @@ enum FranchiseEndpoints {
     case detail(id: Int)
     case categories
     case search(query: String, page: Int, size: Int, sortOrder: String)
+    case metadata 
     
     var path: String {
         switch self {
@@ -32,6 +33,10 @@ enum FranchiseEndpoints {
             // Android: GET /franchise/search?query={query}&page={page}&size={size}&sortOrder={sortOrder}
             let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
             return "/franchise/search?query=\(encoded)&page=\(page)&size=\(size)&sortOrder=\(sortOrder)"
+            
+            
+        case .metadata:  // ✅ 새로 추가!
+                   return "/franchise/meta"
         }
     }
 }

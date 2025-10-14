@@ -39,7 +39,7 @@ class AuthRepository: AuthRepositoryProtocol {
            // ========================================
            // 📌 Realm 데이터베이스에서 사용자 삭제
         // ========================================
-        await authLocalDataSource.deleteUserById(userId)
+        authLocalDataSource.deleteUserById(userId)
        }
     
     func isLoggedIn() -> Bool {
@@ -47,38 +47,53 @@ class AuthRepository: AuthRepositoryProtocol {
     }
     
     func getCurrentUser() async -> User? {
-        guard let token = tokenManager.getToken(), tokenManager.isTokenValid() else {
-            print("🔑 토큰이 없거나 유효하지 않음")
-            return nil
-        }
-        
-        // 1. 로컬(Realm)에서 먼저 조회
-        if let localUser = authLocalDataSource.getUser() {
-            print("👤 로컬에서 사용자 정보 조회: \(localUser.email)")
-            return localUser
-        }
-        
-        // 2. API에서 조회
-        do {
-            let response = try await authService.getCurrentUser(token: token)
-            if response.success, let userData = response.data?.user {
-                let user = userData.toDomainModel()
-                authLocalDataSource.saveUser(user)
-                print("🌐 API에서 사용자 정보 조회 및 저장: \(user.email)")
-                return user
-            }
-        } catch {
-            print("❌ getCurrentUser API 에러: \(error)")
-            
-            // 토큰이 만료된 경우 로컬 정리
-            if case NetworkError.unauthorized = error {
-                tokenManager.clearToken()
-                
-            }
-        }
-        
-        return nil
-    }
+           // 1️⃣ 토큰 확인
+           guard let token = tokenManager.getToken() else {
+               print("🔑 토큰 없음")
+               return nil
+           }
+           
+           // 2️⃣ 토큰 유효성 확인
+           guard tokenManager.isTokenValid() else {
+               print("🔑 토큰 만료됨 - 로컬 데이터 정리")
+               tokenManager.clearToken()
+               authLocalDataSource.deleteAllUser()
+               return nil
+           }
+           
+           // 3️⃣ 토큰 유효 → 로컬에서 조회
+           if let localUser = authLocalDataSource.getUser() {
+               print("👤 로컬에서 사용자 정보 조회: \(localUser.email)")
+               return localUser
+           }
+           
+           // 4️⃣ 로컬에 없음 → 서버에서 조회
+           print("⚠️ 로컬에 사용자 정보 없음 - 서버에서 조회 시도")
+           do {
+               let response = try await authService.getCurrentUser(token: token)
+               
+               if response.success, let userData = response.data?.user {
+                   let user = userData.toDomainModel()
+                   authLocalDataSource.saveUser(user)
+                   print("🌐 서버에서 사용자 정보 조회 및 저장: \(user.email)")
+                   return user
+               } else {
+                   print("❌ 서버 조회 실패: \(response.message)")
+                   return nil
+               }
+           } catch {
+               print("❌ getCurrentUser API 에러: \(error)")
+               
+               // 5️⃣ 401 에러(토큰 무효) → 로컬 정리
+               if case NetworkError.unauthorized = error {
+                   print("🔑 토큰 무효화됨 - 로컬 데이터 정리")
+                   tokenManager.clearToken()
+                   authLocalDataSource.deleteAllUser()
+               }
+               
+               return nil
+           }
+       }
     
     func login(request: LoginRequest) async -> Result<User, Error> {
         do {

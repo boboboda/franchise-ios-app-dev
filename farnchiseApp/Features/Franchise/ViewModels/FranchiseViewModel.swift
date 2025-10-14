@@ -25,13 +25,24 @@ class FranchiseViewModel: ObservableObject {
     private var currentSortOrder: String = "asc"
     private var currentCategory: String?
     
+    // ✅ 동기화 상태 (새로 추가)
+    @Published var syncProgress: Int = 0           // 백그라운드 동기화 진행률 (0~100)
+    @Published var isFullySynced: Bool = false     // 전체 동기화 완료 여부
+    @Published var isSyncing: Bool = false
+    
     // MARK: - Initialization
     init(repository: FranchiseRepositoryProtocol) {
         self.repository = repository
         print("📦 FranchiseViewModel 생성됨")
+        
+        Task {
+                  await initialize()
+              }
     }
     
     // MARK: - Public Methods
+    
+    
     
     /// 초기 데이터 로드
     func loadInitialData(category: String = "전체", sortOrder: String = "asc") async {
@@ -192,7 +203,230 @@ class FranchiseViewModel: ObservableObject {
         errorMessage = nil
     }
     
+    
+    // MARK: 테스트
+    
+    func testLocalDataSource() {
+        let localDataSource = FranchiseLocalDataSource()
+        
+        // 상태 확인
+        localDataSource.printStatus()
+        // 출력:
+        // 📊 [LocalDataSource] === 로컬 DB 상태 ===
+        //    - 총 데이터: 0개
+        //    - 메타데이터: 없음
+        
+        print("✅ 로컬 DB 정상 작동!")
+    }
+    
+    // 간단한 테스트
+    func testMetadata() async {
+        
+        // 1. 서버 메타데이터 조회
+        let metadataResult = await repository.getServerMetadata()
+        
+        switch metadataResult {
+        case .success(let metadata):
+            print("✅ 메타데이터 조회 성공")
+            print("   총 페이지: \(metadata.totalPages)")
+            print("   총 데이터: \(metadata.totalElements)")
+            
+        case .failure(let error):
+            print("❌ 메타데이터 조회 실패: \(error)")
+        }
+        
+        // 2. 업데이트 확인
+        let updateResult = await repository.checkForUpdates()
+        
+        switch updateResult {
+        case .success(let updateInfo):
+            print("✅ 업데이트 확인 완료")
+            print("   타입: \(updateInfo.type)")
+            print("   메시지: \(updateInfo.message)")
+            
+            if updateInfo.needsUpdate {
+                print("   ⚠️ 업데이트 필요!")
+                if let pages = updateInfo.affectedPages {
+                    print("   영향받는 페이지: \(pages)")
+                }
+            }
+            
+        case .failure(let error):
+            print("❌ 업데이트 확인 실패: \(error)")
+        }
+    }
+    
+    
+    
+    
+    
+    
+    
     // MARK: - Private Helper Methods
+    
+    /// ViewModel 초기화 (앱 시작 시 자동 실행)
+        private func initialize() async {
+            print("🔄 [ViewModel] === 초기화 시작 ===")
+            
+            // 1. 로컬에 데이터가 있는지 확인
+            let hasData = await checkLocalData()
+            
+            if hasData {
+                // 로컬 데이터 있음 → 로컬에서 로드 + 백그라운드 업데이트
+                print("✅ [ViewModel] 로컬 데이터 존재")
+                await loadFromLocal()
+                
+                // 백그라운드에서 업데이트 확인
+                Task.detached(priority: .background) {
+                    await self.checkAndApplyUpdates()
+                }
+            } else {
+                // 로컬 데이터 없음 → 초기 동기화 필요
+                print("⚠️ [ViewModel] 로컬 데이터 없음, 초기 동기화 시작")
+                await performInitialSync()
+            }
+            
+            print("✅ [ViewModel] === 초기화 완료 ===")
+        }
+    
+    /// 로컬 데이터 존재 여부 확인
+        private func checkLocalData() async -> Bool {
+            let result = await repository.getFranchises(page: 1, size: 1, sortOrder: "desc")
+            
+            switch result {
+            case .success(let response):
+                return !response.content.isEmpty
+            case .failure:
+                return false
+            }
+        }
+    
+    
+    
+    private func loadFromLocal() async {
+            print("📖 [ViewModel] 로컬에서 데이터 로드")
+            isLoading = true
+            
+            let result = await repository.getFranchises(
+                page: 1,
+                size: defaultPageSize,
+                sortOrder: currentSortOrder
+            )
+            
+            switch result {
+            case .success(let response):
+                franchises = response.content
+                totalPages = response.totalPages
+                totalElements = response.totalElements
+                hasNext = response.hasNext
+                currentPage = 1
+                
+                print("✅ [ViewModel] 로컬에서 \(franchises.count)개 로드 완료")
+                
+            case .failure(let error):
+                errorMessage = "데이터 로드 실패: \(error.localizedDescription)"
+                print("❌ [ViewModel] 로컬 로드 실패: \(error)")
+            }
+            
+            isLoading = false
+        }
+    
+    
+    /// 초기 동기화 수행 (처음 실행 시)
+        private func performInitialSync() async {
+            print("🔄 [ViewModel] === 초기 동기화 시작 ===")
+            isLoading = true
+            isSyncing = true
+            errorMessage = nil
+            
+            do {
+                // 1. 초기 동기화 (첫 20개)
+                print("📥 [ViewModel] Repository.initialSync() 호출")
+                try await repository.initialSync()
+                
+                print("✅ [ViewModel] 초기 동기화 완료, 로컬에서 데이터 로드")
+                
+                // 2. 로컬에서 데이터 로드
+                await loadFromLocal()
+                
+                // 3. 백그라운드 전체 동기화 시작
+                print("🔄 [ViewModel] 백그라운드 동기화 시작")
+                startBackgroundSync()
+                
+            } catch {
+                errorMessage = "초기 동기화 실패: \(error.localizedDescription)"
+                print("❌ [ViewModel] 초기 동기화 실패: \(error)")
+            }
+            
+            isLoading = false
+            print("✅ [ViewModel] === 초기 동기화 메서드 완료 ===")
+        }
+        
+        /// 백그라운드 전체 동기화 시작
+        private func startBackgroundSync() {
+            Task.detached(priority: .background) {
+                print("🔄 [ViewModel] 백그라운드 Task 생성")
+                
+                // Repository의 syncRemainingData() 호출
+                await self.repository.syncRemainingData { currentPage, totalPages in
+                    // 진행률 콜백 (메인 스레드에서 UI 업데이트)
+                    Task { @MainActor in
+                        let progress = (currentPage * 100) / totalPages
+                        self.syncProgress = progress
+                        
+                        // 로그 (10페이지마다)
+                        if currentPage % 10 == 0 || currentPage == totalPages {
+                            print("📥 [ViewModel] 백그라운드 동기화 진행: \(progress)% (\(currentPage)/\(totalPages))")
+                        }
+                    }
+                }
+                
+                // 완료 처리 (메인 스레드)
+                Task { @MainActor in
+                    self.isFullySynced = true
+                    self.isSyncing = false
+                    self.syncProgress = 100
+                    print("✅ [ViewModel] 백그라운드 동기화 완료!")
+                    
+                    // 선택: 완료 후 데이터 새로고침
+                    // await self.loadFromLocal()
+                }
+            }
+        }
+        
+        /// 업데이트 확인 및 적용 (재실행 시)
+        private func checkAndApplyUpdates() async {
+            print("🔄 [ViewModel] 업데이트 확인 시작")
+            
+            // Repository의 checkForUpdates() 호출
+            let result = await repository.checkForUpdates()
+            
+            switch result {
+            case .success(let updateInfo):
+                print("📊 [ViewModel] 업데이트 정보: \(updateInfo.message)")
+                
+                if updateInfo.needsUpdate {
+                    print("⚠️ [ViewModel] 업데이트 필요, 적용 시작")
+                    
+                    do {
+                        // Repository의 applyUpdate() 호출
+                        try await repository.applyUpdate(updateInfo)
+                        print("✅ [ViewModel] 업데이트 적용 완료")
+                        
+                        // 업데이트 후 데이터 새로고침
+                        await loadFromLocal()
+                        
+                    } catch {
+                        print("❌ [ViewModel] 업데이트 적용 실패: \(error)")
+                    }
+                } else {
+                    print("✅ [ViewModel] 최신 상태 유지")
+                }
+                
+            case .failure(let error):
+                print("❌ [ViewModel] 업데이트 확인 실패: \(error)")
+            }
+        }
     
     /// 프랜차이즈 로드 (내부용)
     private func loadFranchisesInternal(
@@ -273,6 +507,9 @@ class FranchiseViewModel: ObservableObject {
             }
         }
     }
+    
+    
+    
 }
 
 // MARK: - 편의 속성

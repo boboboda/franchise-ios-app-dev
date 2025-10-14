@@ -12,19 +12,25 @@ class RealmConfiguration {
         print("🔧 Realm 전역 설정 시작...")
         
         let config = Realm.Configuration(
-            // 스키마 버전
-            schemaVersion: 1,
+            // 스키마 버전 (기존 1 → 2로 변경)
+            schemaVersion: 2,  // ✅ 여기 수정!
             
             // 마이그레이션 블록
             migrationBlock: { migration, oldSchemaVersion in
-                print("🔄 Realm 마이그레이션 실행: \(oldSchemaVersion) → 1")
+                print("🔄 Realm 마이그레이션 실행: \(oldSchemaVersion) → 2")
                 
-                // 마이그레이션 로직
+                // 버전 1에서 2로 마이그레이션 (기존 User 모델)
                 if oldSchemaVersion < 1 {
-                    // 새로운 속성 추가 등의 작업
                     migration.enumerateObjects(ofType: UserRealmModel.className()) { oldObject, newObject in
                         // 필요시 데이터 변환 로직 추가
                     }
+                }
+                
+                // ✅ 버전 2: Franchise 모델 추가
+                if oldSchemaVersion < 2 {
+                    print("📦 새 모델 추가: FranchiseRealmModel, SyncMetadataRealmModel")
+                    // 새로운 모델이 추가되는 경우는 별도 마이그레이션 불필요
+                    // Realm이 자동으로 처리함
                 }
             },
             
@@ -47,6 +53,12 @@ class RealmConfiguration {
             let testRealm = try Realm()
             print("✅ Realm 설정 검증 성공")
             print("📁 Realm 파일 경로: \(testRealm.configuration.fileURL?.absoluteString ?? "Unknown")")
+            
+            // ✅ 스키마 정보 출력 (디버깅용)
+            print("📊 등록된 스키마:")
+            for objectSchema in testRealm.schema.objectSchema {
+                print("   - \(objectSchema.className)")
+            }
         } catch {
             print("❌ Realm 설정 검증 실패: \(error)")
             fatalError("Realm 설정이 올바르지 않습니다")
@@ -64,7 +76,7 @@ class RealmConfiguration {
     
     /// 커스텀 Realm Configuration 생성 (필요시)
     static func createCustomConfiguration(
-        schemaVersion: UInt64 = 1,
+        schemaVersion: UInt64 = 2,  // ✅ 기본값도 2로 변경
         migrationBlock: MigrationBlock? = nil
     ) -> Realm.Configuration {
         return Realm.Configuration(

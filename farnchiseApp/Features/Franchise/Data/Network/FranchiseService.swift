@@ -7,9 +7,48 @@ protocol FranchiseServiceProtocol {
     func getFranchiseById(id: String) async throws -> FranchiseDetailResponse
     func getCategories() async throws -> CategoryResponse
     func searchFranchises(query: String, page: Int, size: Int, sortOrder: String) async throws -> FranchiseListResponse
+    func getMetadata() async throws -> MetadataResponse
 }
 
 class FranchiseService: FranchiseServiceProtocol {
+    func getMetadata() async throws -> MetadataResponse {
+            print("🌐 [Franchise] 메타데이터 요청 (마지막 ID 조회)")
+            
+            let endpoint = FranchiseEndpoints.metadata
+            
+            guard let url = URL(string: networkManager.baseURL + endpoint.path) else {
+                throw NetworkError.invalidURL
+            }
+            
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            
+            let (data, response) = try await URLSession.shared.data(for: request)
+            
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw NetworkError.invalidResponse
+            }
+            
+            print("📡 [Franchise] 메타데이터 HTTP Status: \(httpResponse.statusCode)")
+            
+            guard (200...299).contains(httpResponse.statusCode) else {
+                throw NetworkError.unknown(httpResponse.statusCode)
+            }
+            
+            // JSON 디코딩
+            let decoded = try JSONDecoder().decode(MetadataResponse.self, from: data)
+            
+            // 도메인 모델로 변환하여 정보 출력
+            let domainMetadata = decoded.data.toDomainModel()
+            print("✅ [Franchise] 메타데이터 수신:")
+            print("   마지막 ID: \(decoded.data.lastCompanyId)")
+            print("   계산된 총 페이지: \(domainMetadata.totalPages)")
+            print("   계산된 총 데이터: \(domainMetadata.totalElements)")
+            
+            return decoded
+        }
+    
     private let networkManager: NetworkManager
     
     init(networkManager: NetworkManager) {
@@ -193,3 +232,4 @@ class FranchiseService: FranchiseServiceProtocol {
         return decoded
     }
 }
+
