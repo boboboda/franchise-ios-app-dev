@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		6321BB122E7C34A800DCEE64 /* RealmSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 6321BB112E7C34A800DCEE64 /* RealmSwift */; };
+		63E79F8F2E9F9E86000D7EFF /* RealmSwift in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 6321BB112E7C34A800DCEE64 /* RealmSwift */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +27,20 @@
 			remoteInfo = farnchiseApp;
 		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		63E79F902E9F9E86000D7EFF /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				63E79F8F2E9F9E86000D7EFF /* RealmSwift in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		6321BA4A2E78F74000DCEE64 /* farnchiseApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = farnchiseApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -107,6 +122,7 @@
 				6321BA462E78F74000DCEE64 /* Sources */,
 				6321BA472E78F74000DCEE64 /* Frameworks */,
 				6321BA482E78F74000DCEE64 /* Resources */,
+				63E79F902E9F9E86000D7EFF /* Embed Frameworks */,
 			);
 			buildRules = (
 			);
@@ -461,7 +477,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = R7T6B5HYT3;
+				DEVELOPMENT_TEAM = 4UW3M9FP6S;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
@@ -480,7 +496,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = R7T6B5HYT3;
+				DEVELOPMENT_TEAM = 4UW3M9FP6S;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
@@ -498,7 +514,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = R7T6B5HYT3;
+				DEVELOPMENT_TEAM = 4UW3M9FP6S;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.buyoungsil.farnchiseAppUITests;
@@ -515,7 +531,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = R7T6B5HYT3;
+				DEVELOPMENT_TEAM = 4UW3M9FP6S;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.buyoungsil.farnchiseAppUITests;

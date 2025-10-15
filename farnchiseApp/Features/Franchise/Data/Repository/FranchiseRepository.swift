@@ -26,7 +26,7 @@ protocol FranchiseRepositoryProtocol {
     func getFranchises(page: Int, size: Int, sortOrder: String) async -> Result<PagingResponse<FranchiseData>, Error>
     func getFranchisesByCategory(categoryName: String, page: Int, size: Int, sortOrder: String) async -> Result<PagingResponse<FranchiseData>, Error>
     func searchFranchises(query: String, page: Int, size: Int, sortOrder: String) async -> Result<PagingResponse<FranchiseData>, Error>
-    func getFranchiseById(franchiseId: String) async -> Result<FranchiseData, Error>
+    func getFranchiseById(franchiseId: String) async -> Result<FranchiseDetailData, Error>
     func getCategories() async -> Result<[CategoryData], Error>
     
     // 메타데이터
@@ -220,31 +220,31 @@ class FranchiseRepository: FranchiseRepositoryProtocol {
             return .failure(error)
         }
     }
-    
-    // MARK: - 상세 조회
-    
-    func getFranchiseById(franchiseId: String) async -> Result<FranchiseData, Error> {
-        guard let id = Int(franchiseId) else {
-            return .failure(RepositoryError.invalidInput("잘못된 ID"))
-        }
         
-        // 로컬에서 먼저 찾기
-        if let localData = localDataSource.getFranchiseById(id: id) {
-            print("✅ [Repository] 로컬에서 상세 조회 성공: \(localData.name)")
-            return .success(localData)
-        }
+    // MARK: - 상세 조회 (서버 직접 요청)
+    func getFranchiseById(franchiseId: String) async -> Result<FranchiseDetailData, Error> {
+        print("🔍 [Repository] 프랜차이즈 상세 조회: id=\(franchiseId)")
         
-        // 서버에서 조회
+        // ✅ 서버에서 직접 조회 (캐싱 없음 - 항상 최신 데이터)
         do {
             let response = try await franchiseService.getFranchiseById(id: franchiseId)
             
             if response.success, let detailData = response.data {
+                // ✅ FranchiseDetailDTO → FranchiseDetailData 변환
                 let domainModel = detailData.toDomainModel()
+                print("✅ [Repository] 서버에서 상세 조회 성공: \(domainModel.name)")
+                print("   - basicInfo: \(domainModel.basicInfo != nil ? "있음" : "없음")")
+                print("   - financialInfo: \(domainModel.financialInfo != nil ? "있음" : "없음")")
+                print("   - storeInfo: \(domainModel.storeInfo != nil ? "있음" : "없음")")
+                print("   - costInfo: \(domainModel.costInfo != nil ? "있음" : "없음")")
                 return .success(domainModel)
             } else {
+                print("❌ [Repository] 서버 응답 실패: \(response.message)")
                 return .failure(RepositoryError.apiError(response.message))
             }
+            
         } catch {
+            print("❌ [Repository] 서버 요청 실패: \(error.localizedDescription)")
             return .failure(error)
         }
     }

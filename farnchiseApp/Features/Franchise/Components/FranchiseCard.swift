@@ -36,25 +36,16 @@ struct FranchiseCard: View {
                     .foregroundColor(.blue)
             )
             
-            // 상태 배지 (좌상단)
+            // ✅ 좌상단: 상태 배지 + 카테고리 배지 (나란히)
             VStack {
-                HStack {
+                HStack(spacing: 8) {
                     StatusBadge(status: franchise.status)
+                    CategoryBadge(category: franchise.category)  // ✅ 카테고리를 좌측으로 이동
                     Spacer()
                 }
                 Spacer()
             }
-            .padding(16)
-            
-            // 카테고리 배지 (우상단)
-            VStack {
-                HStack {
-                    Spacer()
-                    CategoryBadge(category: franchise.category)
-                }
-                Spacer()
-            }
-            .padding(16)
+            .padding(12)
         }
     }
     
@@ -79,7 +70,7 @@ struct FranchiseCard: View {
     // MARK: - 헤더 정보
     private var headerInfo: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(franchise.name)
+            Text(franchise.brandName)
                 .font(.title3)
                 .fontWeight(.bold)
                 .foregroundColor(Color(hex: "1F2937"))

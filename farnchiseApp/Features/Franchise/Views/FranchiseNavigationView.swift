@@ -41,7 +41,7 @@ private struct FranchiseListViewWrapper: View {
     
     
     var body: some View {
-        FranchiseListView(
+        FranchiseTabView(  // ✅ FranchiseListView → FranchiseTabView로 변경
             onCardTap: { franchiseId in
                 navigationPath.append(franchiseId)
             },
@@ -54,6 +54,7 @@ private struct FranchiseListViewWrapper: View {
                 navigateToAdmin = true
             }
         )
+        .environmentObject(authViewModel)        // ✅ 추가
         .environmentObject(franchiseViewModel)
         .navigationDestination(for: Int.self) { franchiseId in
             FranchiseDetailView(

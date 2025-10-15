@@ -33,8 +33,10 @@ struct UserTypeButton: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(spacing: 8) {
-                Text(userType.icon)
+                // ✅ Text → Image로 변경
+                Image(systemName: userType.icon)
                     .font(.title2)
+                    .foregroundColor(isSelected ? .franchiseOrange : Color(hex: "6B7280"))
                 
                 Text(userType.displayName)
                     .font(.caption)

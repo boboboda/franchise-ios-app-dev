@@ -19,6 +19,9 @@ struct FranchiseListView: View {
     @State private var showProfileDetail = false
     @State private var showDeleteAlert = false
     
+    @Binding var favoritesList: [FranchiseData]
+    @Binding var comparisonList: [FranchiseData]
+    
     // MARK: - Computed Properties
     var currentUser: User? {
         if case .authenticated(let user) = authViewModel.authState {
@@ -29,12 +32,12 @@ struct FranchiseListView: View {
     
     var filteredFranchises: [FranchiseData] {
         let categoryFiltered = selectedCategory == "전체"
-            ? viewModel.franchises
-            : viewModel.franchises.filter { $0.category == selectedCategory }
+        ? viewModel.franchises
+        : viewModel.franchises.filter { $0.category == selectedCategory }
         
         let searchFiltered = searchText.isEmpty
-            ? categoryFiltered
-            : categoryFiltered.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+        ? categoryFiltered
+        : categoryFiltered.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
         
         return searchFiltered.sorted { (first, second) in
             switch sortOption {
@@ -54,11 +57,15 @@ struct FranchiseListView: View {
     init(
         onCardTap: @escaping (Int) -> Void,
         onLogout: @escaping () -> Void,
-        onNavigateToAdmin: @escaping () -> Void
+        onNavigateToAdmin: @escaping () -> Void,
+        favoritesList: Binding<[FranchiseData]>,      // ✅ 추가
+        comparisonList: Binding<[FranchiseData]>      // ✅ 추가
     ) {
         self.onCardTap = onCardTap
         self.onLogout = onLogout
         self.onNavigateToAdmin = onNavigateToAdmin
+        self._favoritesList = favoritesList           // ✅ 추가
+        self._comparisonList = comparisonList         // ✅ 추가
     }
     
     // MARK: - Body
@@ -78,111 +85,111 @@ struct FranchiseListView: View {
                 )
             }
             
-            if showMenu {
-                Color.black.opacity(0.3)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            showMenu = false
-                        }
-                    }
-            }
-            
-            CategorySideMenu(
-                categories: viewModel.categories,
-                selectedCategory: selectedCategory,
-                onCategorySelected: { category in
-                    selectedCategory = category
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        showMenu = false
-                    }
-                    Task {
-                        await viewModel.changeCategory(
-                            to: category,
-                            sortOrder: sortOption.apiSortOrder
-                        )
-                    }
-                },
-                onDismiss: {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        showMenu = false
-                    }
-                }
-            )
-            .offset(x: showMenu ? 0 : -280)
+//            if showMenu {
+//                Color.black.opacity(0.3)
+//                    .ignoresSafeArea()
+//                    .onTapGesture {
+//                        withAnimation(.easeInOut(duration: 0.3)) {
+//                            showMenu = false
+//                        }
+//                    }
+//            }
+//            
+//            CategorySideMenu(
+//                categories: viewModel.categories,
+//                selectedCategory: selectedCategory,
+//                onCategorySelected: { category in
+//                    selectedCategory = category
+//                    withAnimation(.easeInOut(duration: 0.3)) {
+//                        showMenu = false
+//                    }
+//                    Task {
+//                        await viewModel.changeCategory(
+//                            to: category,
+//                            sortOrder: sortOption.apiSortOrder
+//                        )
+//                    }
+//                },
+//                onDismiss: {
+//                    withAnimation(.easeInOut(duration: 0.3)) {
+//                        showMenu = false
+//                    }
+//                }
+//            )
+//            .offset(x: showMenu ? 0 : -280)
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        showMenu.toggle()
-                    }
-                }) {
-                    Image(systemName: "line.horizontal.3")
-                        .foregroundColor(Color(hex: "374151"))
-                }
-            }
-            
-            ToolbarItem(placement: .principal) {
-                Text("프랜차이즈365")
-                    .font(.headline)
-                    .fontWeight(.bold)
-            }
-            
-            ToolbarItem(placement: .navigationBarTrailing) {
-                if let user = currentUser {
-                    Menu {
-                        Section {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(user.name)
-                                    .font(.headline)
-                                Text(user.email)
-                                    .font(.caption)
-                                Text(user.phone)
-                                    .font(.caption)
-                            }
-                        }
-                        
-                        Divider()
-                        
-                        Button(action: { showProfileDetail = true }) {
-                            Label("내 정보", systemImage: "person.circle")
-                        }
-                        
-                        if user.role.lowercased() == "admin" {
-                            Divider()
-                            Button(action: onNavigateToAdmin) {
-                                Label("관리자 도구", systemImage: "gearshape.2.fill")
-                            }
-                        }
-                        
-                        Divider()
-                        
-                        Button(action: onLogout) {
-                            Label("로그아웃", systemImage: "arrow.right.square")
-                        }
-                        
-                        Button(role: .destructive, action: { showDeleteAlert = true }) {
-                            Label("회원 탈퇴", systemImage: "person.crop.circle.badge.minus")
-                        }
-                        
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "person.circle.fill")
-                                .font(.system(size: 20))
-                            if user.role.lowercased() == "admin" {
-                                Image(systemName: "crown.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.yellow)
-                            }
-                        }
-                        .foregroundColor(Color(hex: "374151"))
-                    }
-                }
-            }
-        }
+//        .toolbar {
+//            ToolbarItem(placement: .navigationBarLeading) {
+//                Button(action: {
+//                    withAnimation(.easeInOut(duration: 0.3)) {
+//                        showMenu.toggle()
+//                    }
+//                }) {
+//                    Image(systemName: "line.horizontal.3")
+//                        .foregroundColor(Color(hex: "374151"))
+//                }
+//            }
+//            
+//            ToolbarItem(placement: .principal) {
+//                Text("프랜차이즈365")
+//                    .font(.headline)
+//                    .fontWeight(.bold)
+//            }
+//            
+//            ToolbarItem(placement: .navigationBarTrailing) {
+//                if let user = currentUser {
+//                    Menu {
+//                        Section {
+//                            VStack(alignment: .leading, spacing: 4) {
+//                                Text(user.name)
+//                                    .font(.headline)
+//                                Text(user.email)
+//                                    .font(.caption)
+//                                Text(user.phone)
+//                                    .font(.caption)
+//                            }
+//                        }
+//                        
+//                        Divider()
+//                        
+//                        Button(action: { showProfileDetail = true }) {
+//                            Label("내 정보", systemImage: "person.circle")
+//                        }
+//                        
+//                        if user.role.lowercased() == "admin" {
+//                            Divider()
+//                            Button(action: onNavigateToAdmin) {
+//                                Label("관리자 도구", systemImage: "gearshape.2.fill")
+//                            }
+//                        }
+//                        
+//                        Divider()
+//                        
+//                        Button(action: onLogout) {
+//                            Label("로그아웃", systemImage: "arrow.right.square")
+//                        }
+//                        
+//                        Button(role: .destructive, action: { showDeleteAlert = true }) {
+//                            Label("회원 탈퇴", systemImage: "person.crop.circle.badge.minus")
+//                        }
+//                        
+//                    } label: {
+//                        HStack(spacing: 4) {
+//                            Image(systemName: "person.circle.fill")
+//                                .font(.system(size: 20))
+//                            if user.role.lowercased() == "admin" {
+//                                Image(systemName: "crown.fill")
+//                                    .font(.system(size: 12))
+//                                    .foregroundColor(.yellow)
+//                            }
+//                        }
+//                        .foregroundColor(Color(hex: "374151"))
+//                    }
+//                }
+//            }
+//        }
         .onAppear {
             Task {
                 await viewModel.loadInitialData(
@@ -364,6 +371,10 @@ struct FranchiseListView: View {
                         FranchiseCard(franchise: franchise) {
                             onCardTap(franchise.id)
                         }
+                        .overlay(
+                            // ✅ 이 부분 전체 추가
+                            actionButtonsOverlay(for: franchise)
+                        )
                         .onAppear {
                             Task {
                                 await viewModel.loadMoreIfNeeded(currentItem: franchise)
@@ -414,8 +425,81 @@ struct FranchiseListView: View {
             sortOption = .recent
         }
     }
+    
+    // ✅ 여기부터 아래 전체 추가
+    // MARK: - Action Buttons Overlay
+    private func actionButtonsOverlay(for franchise: FranchiseData) -> some View {
+        VStack {
+            HStack {
+                Spacer()
+                
+                VStack(spacing: 8) {
+                    // 관심목록 버튼
+                    Button(action: {
+                        toggleFavorite(franchise)
+                    }) {
+                        Image(systemName: isFavorite(franchise) ? "star.fill" : "star")
+                            .font(.system(size: 16))
+                            .foregroundColor(isFavorite(franchise) ? .yellow : Color(hex: "6B7280"))
+                            .frame(width: 36, height: 36)
+                            .background(Color.white)
+                            .clipShape(Circle())
+                            .shadow(color: Color.black.opacity(0.1), radius: 4, x: 0, y: 2)
+                    }
+                    
+                    // 비교 추가/제거 버튼
+                    Button(action: {
+                        toggleComparison(franchise)
+                    }) {
+                        Image(systemName: isInComparison(franchise) ? "minus.circle.fill" : "plus.circle")
+                            .font(.system(size: 16))
+                            .foregroundColor(isInComparison(franchise) ? Color(hex: "2563EB") : Color(hex: "6B7280"))
+                            .frame(width: 36, height: 36)
+                            .background(Color.white)
+                            .clipShape(Circle())
+                            .shadow(color: Color.black.opacity(0.1), radius: 4, x: 0, y: 2)
+                    }
+                }
+                .padding(12)
+            }
+            Spacer()
+        }
+    }
+    
+    // MARK: - Favorites & Comparison Helper Functions
+    private func isFavorite(_ franchise: FranchiseData) -> Bool {
+        favoritesList.contains(where: { $0.id == franchise.id })
+    }
+    
+    private func isInComparison(_ franchise: FranchiseData) -> Bool {
+        comparisonList.contains(where: { $0.id == franchise.id })
+    }
+    
+    private func toggleFavorite(_ franchise: FranchiseData) {
+        if let index = favoritesList.firstIndex(where: { $0.id == franchise.id }) {
+            withAnimation {
+                favoritesList.remove(at: index)
+            }
+        } else {
+            withAnimation {
+                favoritesList.append(franchise)
+            }
+        }
+    }
+    
+    private func toggleComparison(_ franchise: FranchiseData) {
+        if let index = comparisonList.firstIndex(where: { $0.id == franchise.id }) {
+            withAnimation {
+                comparisonList.remove(at: index)
+            }
+        } else if comparisonList.count < 3 {
+            withAnimation {
+                comparisonList.append(franchise)
+            }
+        }
+    }
 }
-
+  
 // MARK: - Sort Options
 enum FranchiseSortOption: CaseIterable {
     case recent

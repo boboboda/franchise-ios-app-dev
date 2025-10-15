@@ -206,16 +206,26 @@ class FranchiseViewModel: ObservableObject {
         isLoading = false
     }
     
-    /// 프랜차이즈 상세 조회
-    func getFranchiseDetail(id: Int) async -> FranchiseData? {
+    // MARK: - 프랜차이즈 상세 조회
+    /// 프랜차이즈 상세 정보 조회 (서버에서 직접 가져옴)
+    /// - Parameter id: 프랜차이즈 ID
+    /// - Returns: FranchiseDetailData (상세 정보 포함) 또는 nil
+    func getFranchiseDetail(id: Int) async -> FranchiseDetailData? {
         print("📥 [ViewModel] 프랜차이즈 상세 조회: id=\(id)")
         
         let result = await repository.getFranchiseById(franchiseId: String(id))
         
         switch result {
-        case .success(let franchise):
-            print("✅ [ViewModel] 프랜차이즈 상세 로드: \(franchise.name)")
-            return franchise
+        case .success(let franchiseDetail):
+            print("✅ [ViewModel] 프랜차이즈 상세 로드 성공: \(franchiseDetail.name)")
+            print("   📦 상세 정보:")
+            print("      - 기본 정보: \(franchiseDetail.basicInfo != nil ? "✓" : "✗")")
+            print("      - 재무 정보: \(franchiseDetail.financialInfo != nil ? "✓" : "✗")")
+            print("      - 매장 정보: \(franchiseDetail.storeInfo != nil ? "✓" : "✗")")
+            print("      - 비용 정보: \(franchiseDetail.costInfo != nil ? "✓" : "✗")")
+            print("      - 계약 정보: \(franchiseDetail.contractInfo != nil ? "✓" : "✗")")
+            print("      - 법적 정보: \(franchiseDetail.legalInfo != nil ? "✓" : "✗")")
+            return franchiseDetail
             
         case .failure(let error):
             handleError(error, context: "상세 조회")

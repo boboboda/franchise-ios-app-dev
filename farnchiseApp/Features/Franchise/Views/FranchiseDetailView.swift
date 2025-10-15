@@ -6,7 +6,7 @@ struct FranchiseDetailView: View {
     
     @EnvironmentObject var viewModel: FranchiseViewModel
     @State private var selectedTab: DetailTab = .overview
-    @State private var franchise: FranchiseData?
+    @State private var franchise: FranchiseDetailData?
     @State private var isLoading = true
     @State private var errorMessage: String?
     
@@ -16,10 +16,8 @@ struct FranchiseDetailView: View {
                 loadingView
             } else if let franchise = franchise {
                 if geometry.size.width > geometry.size.height {
-                    // 가로 모드 레이아웃
                     landscapeLayout(franchise: franchise, geometry: geometry)
                 } else {
-                    // 세로 모드 레이아웃
                     portraitLayout(franchise: franchise, geometry: geometry)
                 }
             } else {
@@ -33,22 +31,19 @@ struct FranchiseDetailView: View {
     }
     
     // MARK: - 세로 모드 레이아웃
-    private func portraitLayout(franchise: FranchiseData, geometry: GeometryProxy) -> some View {
+    private func portraitLayout(franchise: FranchiseDetailData, geometry: GeometryProxy) -> some View {
         VStack(spacing: 0) {
-            // 대형 헤더
             LargeHeaderView(
                 franchise: franchise,
                 onBackClick: onBackClick
             )
             .frame(height: 200)
             
-            // 탭 섹션
             TabSection(
                 selectedTab: $selectedTab,
                 onTabSelected: { tab in selectedTab = tab }
             )
             
-            // 탭 내용
             ScrollView {
                 TabContentView(
                     franchise: franchise,
@@ -60,16 +55,14 @@ struct FranchiseDetailView: View {
     }
     
     // MARK: - 가로 모드 레이아웃
-    private func landscapeLayout(franchise: FranchiseData, geometry: GeometryProxy) -> some View {
+    private func landscapeLayout(franchise: FranchiseDetailData, geometry: GeometryProxy) -> some View {
         HStack(spacing: 0) {
-            // 왼쪽: 헤더 정보
             LargeHeaderView(
                 franchise: franchise,
                 onBackClick: onBackClick
             )
             .frame(width: geometry.size.width * 0.4)
             
-            // 오른쪽: 탭과 내용
             VStack(spacing: 0) {
                 TabSection(
                     selectedTab: $selectedTab,
@@ -132,35 +125,35 @@ struct FranchiseDetailView: View {
     
     // MARK: - 데이터 로드
     private func loadFranchiseDetail() {
-          isLoading = true
-          errorMessage = nil
-          
-          Task {
-              print("🔍 [DetailView] 프랜차이즈 조회: id=\(franchiseId)")
-              
-              let result = await viewModel.getFranchiseDetail(id: franchiseId)
-              
-              if let franchise = result {
-                  self.franchise = franchise
-                  self.isLoading = false
-                  print("✅ [DetailView] 조회 성공: \(franchise.name)")
-              } else {
-                  self.errorMessage = "프랜차이즈 정보를 찾을 수 없습니다."
-                  self.isLoading = false
-                  print("❌ [DetailView] 조회 실패")
-              }
-          }
-      }
+        isLoading = true
+        errorMessage = nil
+        
+        Task {
+            print("🔍 [DetailView] 프랜차이즈 조회: id=\(franchiseId)")
+            
+            let result = await viewModel.getFranchiseDetail(id: franchiseId)
+            
+            if let franchise = result {
+                self.franchise = franchise
+                self.isLoading = false
+                print("✅ [DetailView] 조회 성공: \(franchise.name)")
+            } else {
+                self.errorMessage = "프랜차이즈 정보를 찾을 수 없습니다."
+                self.isLoading = false
+                print("❌ [DetailView] 조회 실패")
+            }
+        }
+    }
 }
 
 // MARK: - 대형 헤더 뷰
 struct LargeHeaderView: View {
-    let franchise: FranchiseData
+    let franchise: FranchiseDetailData  // ✅ FranchiseDetailData로 변경
     let onBackClick: () -> Void
     
     var body: some View {
         ZStack {
-            // ✅ 배경만 SafeArea 무시 (탑바까지 확장)
+            // 배경만 SafeArea 무시 (탑바까지 확장)
             ZStack {
                 // 배경 그라디언트
                 LinearGradient(
@@ -179,9 +172,9 @@ struct LargeHeaderView: View {
                     .offset(x: 50, y: -50)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
-            .ignoresSafeArea(.all, edges: .top)  // ← 배경만 SafeArea 무시
+            .ignoresSafeArea(.all, edges: .top)
             
-            // ✅ 콘텐츠는 SafeArea 존중
+            // 콘텐츠는 SafeArea 존중
             VStack {
                 // 뒤로가기 버튼 (SafeArea 안쪽)
                 HStack {
@@ -199,13 +192,12 @@ struct LargeHeaderView: View {
                     Spacer()
                 }
                 .padding(.horizontal, 24)
-                // ❌ .padding(.top, 16) 제거 (자동으로 SafeArea 만큼 떨어짐)
                 
                 Spacer()
                 
-                // 제목과 설명
+                // ✅ 제목을 brandName으로 변경
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(franchise.name)
+                    Text(franchise.brandName)  // ✅ name → brandName
                         .font(.system(size: 28, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(2)
@@ -218,7 +210,6 @@ struct LargeHeaderView: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
             }
-            // ← 여기는 SafeArea 존중
         }
     }
 }
@@ -228,61 +219,48 @@ struct TabSection: View {
     @Binding var selectedTab: DetailTab
     let onTabSelected: (DetailTab) -> Void
     
-    let tabs: [(tab: DetailTab, title: String, icon: String)] = [
-        (.overview, "개요", "info.circle"),
-        (.financial, "재무", "chart.bar"),
-        (.stores, "매장", "storefront"),
-        (.costs, "비용", "dollarsign.circle")
-    ]
-    
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(tabs, id: \.tab) { item in
-                    TabButton(
-                        title: item.title,
-                        icon: item.icon,
-                        isSelected: selectedTab == item.tab
+            HStack(spacing: 12) {
+                ForEach(DetailTab.allCases, id: \.self) { tab in
+                    DetailTabButton(
+                        title: tab.displayName,
+                        isSelected: selectedTab == tab
                     ) {
-                        onTabSelected(item.tab)
+                        onTabSelected(tab)
                     }
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.vertical, 12)
         }
         .background(Color.white)
-        .shadow(color: Color.black.opacity(0.1), radius: 4, x: 0, y: 2)
+        .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
     }
 }
 
-struct TabButton: View {
+// MARK: - 탭 버튼
+struct DetailTabButton: View {
     let title: String
-    let icon: String
     let isSelected: Bool
-    let onTap: () -> Void
+    let action: () -> Void
     
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 16))
-                
-                Text(title)
-                    .font(.system(size: 14, weight: .medium))
-            }
-            .foregroundColor(isSelected ? .white : Color(hex: "6B7280"))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isSelected ? Color(hex: "2563EB") : Color.white)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(isSelected ? Color.clear : Color(hex: "E5E7EB"), lineWidth: 1)
-                    )
-            )
-            .shadow(color: isSelected ? Color.black.opacity(0.15) : Color.clear, radius: 4, x: 0, y: 2)
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                .foregroundColor(isSelected ? .white : Color(hex: "6B7280"))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(isSelected ? Color(hex: "2563EB") : Color.white)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(isSelected ? Color.clear : Color(hex: "E5E7EB"), lineWidth: 1)
+                        )
+                )
+                .shadow(color: isSelected ? Color.black.opacity(0.15) : Color.clear, radius: 4, x: 0, y: 2)
         }
         .buttonStyle(PlainButtonStyle())
     }
@@ -290,7 +268,7 @@ struct TabButton: View {
 
 // MARK: - 탭 내용 뷰
 struct TabContentView: View {
-    let franchise: FranchiseData
+    let franchise: FranchiseDetailData
     let selectedTab: DetailTab
     
     var body: some View {
@@ -309,315 +287,921 @@ struct TabContentView: View {
 
 // MARK: - 개요 컨텐츠
 struct OverviewContent: View {
-    let franchise: FranchiseData
+    let franchise: FranchiseDetailData
     
     var body: some View {
         VStack(spacing: 16) {
             // 기본 정보
             DetailInfoCard(title: "기본 정보", icon: "info.circle") {
                 VStack(spacing: 12) {
-                    InfoRow(label: "상호/브랜드", value: franchise.name)
+                    // ✅ 상호 추가 (첫 번째)
+                    InfoRow(label: "상호", value: franchise.name)
+                    
+                    // ✅ 영업표지/브랜드 추가 (두 번째)
+                    InfoRow(label: "영업표지/브랜드", value: franchise.brandName)
+                    
                     InfoRow(label: "대표자", value: franchise.ceo)
                     InfoRow(label: "업종", value: franchise.category)
                     InfoRow(label: "사업자유형", value: franchise.businessType)
                     InfoRow(label: "사업자등록일", value: franchise.establishedDate)
-                    InfoRow(label: "등록번호", value: franchise.registrationNumber)
+                    
+                    // basicInfo가 있으면 추가 정보 표시
+                    if let basicInfo = franchise.basicInfo {
+                        if basicInfo.numBrands > 0 {
+                            InfoRow(label: "브랜드 수", value: "\(basicInfo.numBrands)개")
+                        }
+                        if basicInfo.numAffiliates > 0 {
+                            InfoRow(label: "계열사 수", value: "\(basicInfo.numAffiliates)개")
+                        }
+                    }
                 }
             }
             
             // 매장 정보
             DetailInfoCard(title: "매장 현황", icon: "storefront") {
                 VStack(spacing: 12) {
-                    InfoRow(label: "전체 매장", value: "\(franchise.totalStores)개")
-                    InfoRow(label: "직영점", value: "\(franchise.directStores)개")
-                    InfoRow(label: "가맹점", value: "\(franchise.franchiseStores)개")
+                    InfoRow(label: "전체 매장", value: "\(franchise.storeInfo?.totalStores ?? 0)개")
+                    InfoRow(label: "직영점", value: "\(franchise.storeInfo?.directStores ?? 0)개")
+                    InfoRow(label: "가맹점", value: "\(franchise.storeInfo?.franchiseStores ?? 0)개")
                 }
             }
             
             // 연락처
             DetailInfoCard(title: "연락처", icon: "phone") {
                 VStack(spacing: 12) {
-                    InfoRow(label: "대표번호", value: franchise.phone)
+                    InfoRow(label: "대표 전화", value: franchise.phone)
                     InfoRow(label: "주소", value: franchise.address)
                 }
             }
+        }
+    }
+}
+
+// MARK: - 재무 컨텐츠 (모든 연도 표시)
+struct FinancialContent: View {
+    let franchise: FranchiseDetailData
+    
+    // 모든 유효한 재무 데이터 (배열로 변경)
+    private var validFinancialData: [YearlyFinancialData] {
+        guard let financialInfo = franchise.financialInfo else {
+            print("❌ financialInfo가 nil입니다")
+            return []
+        }
+        
+        print("📊 전체 재무 데이터 개수: \(financialInfo.financialData.count)")
+        
+        // 모든 연도 데이터 출력
+        for (index, data) in financialInfo.financialData.enumerated() {
+            print("[\(index)] 연도: \(data.year)")
+            print("  - assets: '\(data.assets)'")
+            print("  - liabilities: '\(data.liabilities)'")
+            print("  - capital: '\(data.capital)'")
+            print("  - revenue: '\(data.revenue)'")
+            print("  - operatingProfit: '\(data.operatingProfit)'")
+            print("  - netProfit: '\(data.netProfit)'")
+        }
+        
+        let filtered = financialInfo.financialData
+            .filter { data in
+                // revenue나 assets 중 하나라도 있으면 표시
+                let hasRevenue = !data.revenue.isEmpty && data.revenue != "0"
+                let hasAssets = !data.assets.isEmpty && data.assets != "0"
+                let isValid = hasRevenue || hasAssets
+                
+                print("🔍 \(data.year)년 필터 결과: \(isValid) (revenue: \(data.revenue), assets: \(data.assets))")
+                return isValid
+            }
+            .sorted { $0.year > $1.year } // 최신 연도가 먼저
+        
+        print("✅ 필터링 후 개수: \(filtered.count)")
+        
+        for data in filtered {
+            print("📋 표시될 연도: \(data.year)")
+        }
+        
+        return filtered
+    }
+    
+    var body: some View {
+        VStack(spacing: 16) {
+            if !validFinancialData.isEmpty {
+                
+                // 모든 연도를 ForEach로 표시
+                ForEach(validFinancialData, id: \.year) { yearData in
+                    FinancialYearCard(data: yearData)
+                }
+                
+            } else {
+              let _ = print("❌ validFinancialData가 비어있습니다")
+                
+                Text("재무 정보가 없습니다.")
+                    .font(.callout)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(40)
+            }
+        }
+    }
+}
+
+// MARK: - 연도별 재무 카드 (새로 추가)
+struct FinancialYearCard: View {
+    let data: YearlyFinancialData
+    
+    var body: some View {
+        let _ = print("🖥️ UI 렌더링: \(data.year)년")
+        
+        return ZStack {
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(hex: "1F2937"))
             
-            // 상태 정보
-            DetailInfoCard(title: "프랜차이즈 상태", icon: "star.circle") {
+            VStack(spacing: 20) {
+                // 헤더
                 HStack {
-                    Text("현재 상태")
-                        .font(.system(size: 14))
-                        .foregroundColor(Color(hex: "6B7280"))
+                    Text("재무 현황 (\(data.year)년)")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white)
                     
                     Spacer()
                     
+                    // 단위 배지
                     HStack(spacing: 8) {
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(LinearGradient(
-                                gradient: Gradient(colors: franchise.status.colors.map { Color(hex: $0) }),
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            ))
-                            .frame(width: 60, height: 24)
-                            .overlay(
-                                Text(franchise.status.displayName)
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(.white)
+                        Text("단위: 천원")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color(hex: "60A5FA"))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(Color(hex: "1E3A8A").opacity(0.3))
                             )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - 재무 컨텐츠
-struct FinancialContent: View {
-    let franchise: FranchiseData
-    
-    var body: some View {
-        VStack(spacing: 16) {
-            // 재무 현황
-            ZStack {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color(hex: "1F2937"))
-                
-                VStack(spacing: 20) {
-                    HStack {
-                        Text("재무 현황")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(.white)
-                        
-                        Spacer()
                         
                         Image(systemName: "chart.line.uptrend.xyaxis")
                             .font(.system(size: 20))
-                            .foregroundColor(Color(hex: "10B981"))
-                    }
-                    
-                    // Mock 재무 데이터 표시
-                    VStack(spacing: 12) {
-                        Text("2024년")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(.white)
-                        
-                        let columns = Array(repeating: GridItem(.flexible()), count: 2)
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            FinancialItem(label: "자산", value: "500000")
-                            FinancialItem(label: "자본", value: "300000")
-                            FinancialItem(label: "부채", value: "200000")
-                            FinancialItem(label: "매출", value: "1000000")
-                        }
+                            .foregroundColor(Color(hex: "60A5FA"))
                     }
                 }
-                .padding(20)
-            }
-            
-            // 임직원 현황
-            DetailInfoCard(title: "임직원 현황 (2024년)", icon: "person.3") {
-                HStack(spacing: 16) {
-                    StatCard(
-                        value: "5명",
-                        label: "임원",
-                        color: Color(hex: "2563EB")
+                
+                // 재무 항목들
+                VStack(spacing: 16) {
+                    FinancialRow(
+                        label: "자산",
+                        value: data.assets,
+                        color: Color(hex: "10B981")
                     )
-                    
-                    StatCard(
-                        value: "25명",
-                        label: "직원",
-                        color: Color(hex: "6B7280")
+                    FinancialRow(
+                        label: "부채",
+                        value: data.liabilities,
+                        color: Color(hex: "EF4444")
+                    )
+                    FinancialRow(
+                        label: "자본",
+                        value: data.capital,
+                        color: Color(hex: "3B82F6")
+                    )
+                    FinancialRow(
+                        label: "매출액",
+                        value: data.revenue,
+                        color: Color(hex: "F59E0B")
+                    )
+                    FinancialRow(
+                        label: "영업이익",
+                        value: data.operatingProfit,
+                        color: Color(hex: "8B5CF6")
+                    )
+                    FinancialRow(
+                        label: "당기순이익",
+                        value: data.netProfit,
+                        color: Color(hex: "EC4899")
                     )
                 }
             }
+            .padding(20)
         }
     }
 }
 
-struct FinancialItem: View {
+// MARK: - FinancialRow (기존 유지)
+struct FinancialRow: View {
     let label: String
     let value: String
+    let color: Color
     
     var body: some View {
-        VStack(alignment: .leading) {
+        let _ = print("💰 FinancialRow - \(label): '\(value)'")
+        
+        return HStack {
             Text(label)
-                .font(.system(size: 12))
+                .font(.system(size: 14))
                 .foregroundColor(Color(hex: "D1D5DB"))
             
-            Text(!value.isEmpty ? "\(formatAmount(value))천원" : "미공개")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(.white)
+            Spacer()
+            
+            if !value.isEmpty && value != "0" {
+                let formattedValue = formatAmount(value) + "원"
+                let _ = print("   ➡️ 포맷 전: '\(value)' → 포맷 후: '\(formattedValue)'")
+                
+                Text(formattedValue)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(color)
+            } else {
+                let _ = print("   ➡️ 빈 값 또는 0")
+                
+                Text("-")
+                    .font(.system(size: 16))
+                    .foregroundColor(Color(hex: "6B7280"))
+            }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(hex: "374151"))
+        )
     }
 }
 
-// MARK: - 매장 컨텐츠
-struct StoreContent: View {
-    let franchise: FranchiseData
+// MARK: - formatAmount (기존 유지)
+func formatAmount(_ amount: String) -> String {
+    // 1. 쉼표 제거
+    let cleanedAmount = amount.replacingOccurrences(of: ",", with: "")
+    
+    // 2. 숫자만 추출 (특수문자 제거)
+    let numberOnly = cleanedAmount.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+    
+    // 3. Int 변환
+    guard let number = Int(numberOnly), number > 0 else {
+        return amount // 변환 실패 시 원본 반환
+    }
+    
+    // 4. 천 단위 쉼표 포맷팅
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .decimal
+    return formatter.string(from: NSNumber(value: number)) ?? amount
+}
+
+// MARK: - 빈 상태 뷰 (기존 유지)
+struct EmptyStateView: View {
+    let icon: String
+    let message: String
     
     var body: some View {
         VStack(spacing: 16) {
-            // 매장 현황
-            DetailInfoCard(title: "매장 현황", icon: "storefront") {
-                let columns = Array(repeating: GridItem(.flexible()), count: 2)
-                LazyVGrid(columns: columns, spacing: 12) {
-                    StatCard(
-                        value: "50",
-                        label: "전체 매장",
-                        color: Color(hex: "2563EB")
-                    )
-                    
-                    StatCard(
-                        value: "10",
-                        label: "직영점",
-                        color: Color(hex: "10B981")
-                    )
-                    
-                    StatCard(
-                        value: "40",
-                        label: "가맹점",
-                        color: Color(hex: "7C3AED")
-                    )
-                    
-                    StatCard(
-                        value: "5",
-                        label: "지역본부",
-                        color: Color(hex: "F59E0B")
-                    )
-                }
+            Image(systemName: icon)
+                .font(.system(size: 48))
+                .foregroundColor(Color(hex: "9CA3AF"))
+            
+            Text(message)
+                .font(.callout)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(40)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(hex: "F9FAFB"))
+        )
+    }
+}
+
+
+// MARK: - 매장 컨텐츠
+struct StoreContent: View {
+    let franchise: FranchiseDetailData
+    
+    // 디버깅: storeInfo 확인
+    private func debugStoreInfo() {
+        print("🏪 ===== 매장 정보 디버깅 시작 =====")
+        
+        if let storeInfo = franchise.storeInfo {
+            print("✅ storeInfo 존재")
+            print("   - totalStores: \(storeInfo.totalStores)")
+            print("   - directStores: \(storeInfo.directStores)")
+            print("   - franchiseStores: \(storeInfo.franchiseStores)")
+            print("   - regionalHeadquarters: \(storeInfo.regionalHeadquarters)")
+            print("   - storesByRegion 개수: \(storeInfo.storesByRegion.count)")
+            print("   - storeChanges 개수: \(storeInfo.storeChanges.count)")
+            print("   - salesByRegion 개수: \(storeInfo.salesByRegion.count)")
+            
+            // storesByRegion 상세
+            print("\n📍 storesByRegion 상세:")
+            for (index, store) in storeInfo.storesByRegion.enumerated() {
+                print("  [\(index)] region: '\(store.region)', year: '\(store.year)', total: \(store.totalStores)")
             }
             
-            // 지역별 분포
-            DetailInfoCard(title: "지역별 매장 분포", icon: "location") {
-                VStack(spacing: 12) {
-                    RegionRow(region: "서울", stores: "15", isMain: true)
-                    RegionRow(region: "경기", stores: "12", isMain: true)
-                    RegionRow(region: "부산", stores: "8", isMain: false)
-                    RegionRow(region: "대구", stores: "6", isMain: false)
-                    RegionRow(region: "기타", stores: "9", isMain: false)
-                }
+            // storeChanges 상세
+            print("\n📊 storeChanges 상세:")
+            for (index, change) in storeInfo.storeChanges.enumerated() {
+                print("  [\(index)] year: '\(change.year)', new: \(change.newOpenings), cancel: \(change.contractCancellations)")
             }
+        } else {
+            print("❌ storeInfo가 nil입니다!")
+        }
+        
+        print("🏪 ===== 매장 정보 디버깅 종료 =====\n")
+    }
+    
+    // 연도별 전체 매장 현황 (전체 지역)
+    private var yearlyTotalStores: [RegionalStoreData] {
+        guard let storeInfo = franchise.storeInfo else {
+            print("❌ yearlyTotalStores: storeInfo nil")
+            return []
+        }
+        
+        let filtered = storeInfo.storesByRegion
+            .filter { $0.region == "전체" }
+        
+        print("🔍 전체 지역 필터링: \(filtered.count)개")
+        for store in filtered {
+            print("   - \(store.year)년: \(store.totalStores)개")
+        }
+        
+        let sorted = filtered.sorted { $0.year > $1.year }
+        print("✅ yearlyTotalStores 최종: \(sorted.count)개")
+        
+        return sorted
+    }
+    
+    // 최신 연도
+    private var latestYear: String {
+        let year = yearlyTotalStores.first?.year ?? "2024"
+        print("📅 최신 연도: \(year)")
+        return year
+    }
+    
+    // 최신 연도의 지역별 매장 현황
+    private var regionalStoresLatestYear: [RegionalStoreData] {
+        guard let storeInfo = franchise.storeInfo else {
+            print("❌ regionalStoresLatestYear: storeInfo nil")
+            return []
+        }
+        
+        let filtered = storeInfo.storesByRegion
+            .filter { $0.region != "전체" && $0.year == latestYear && $0.totalStores > 0 }
+        
+        print("🔍 지역별 필터링 (\(latestYear)년, 매장 > 0): \(filtered.count)개")
+        
+        let sorted = filtered.sorted { $0.totalStores > $1.totalStores }
+        
+        return sorted
+    }
+    
+    // 연도별 매장 변동 현황
+    private var storeChanges: [YearlyStoreChangeData] {
+        guard let storeInfo = franchise.storeInfo else {
+            print("❌ storeChanges: storeInfo nil")
+            return []
+        }
+        
+        let sorted = storeInfo.storeChanges.sorted { $0.year > $1.year }
+        print("📈 매장 변동: \(sorted.count)개")
+        
+        return sorted
+    }
+    
+    var body: some View {
+        let _ = debugStoreInfo() // 디버깅 실행
+        
+        return VStack(spacing: 16) {
             
-            // 매장 변동 현황
-            DetailInfoCard(title: "매장 변동 현황 (최근 3년)", icon: "chart.line.uptrend.xyaxis") {
-                VStack(spacing: 12) {
-                    HStack {
-                        Text("2024년")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(Color(hex: "374151"))
-                        
-                        Spacer()
-                        
-                        HStack(spacing: 16) {
-                            Text("신규 8개")
-                                .font(.system(size: 14))
-                                .foregroundColor(Color(hex: "10B981"))
+            // 1. 연도별 매장 현황
+            if !yearlyTotalStores.isEmpty {
+                let _ = print("🖥️ UI: 연도별 매장 현황 렌더링")
+                
+                DetailInfoCard(title: "연도별 매장 현황", icon: "calendar") {
+                    VStack(spacing: 12) {
+                        ForEach(yearlyTotalStores, id: \.year) { data in
+                            VStack(spacing: 8) {
+                                HStack {
+                                    Text("\(data.year)년")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundColor(Color(hex: "1F2937"))
+                                    
+                                    Spacer()
+                                }
+                                
+                                HStack(spacing: 12) {
+                                    YearlyStoreItem(
+                                        label: "전체",
+                                        count: data.totalStores,
+                                        color: Color(hex: "2563EB")
+                                    )
+                                    
+                                    YearlyStoreItem(
+                                        label: "직영",
+                                        count: data.directStores,
+                                        color: Color(hex: "10B981")
+                                    )
+                                    
+                                    YearlyStoreItem(
+                                        label: "가맹",
+                                        count: data.franchiseStores,
+                                        color: Color(hex: "7C3AED")
+                                    )
+                                }
+                            }
+                            .padding(.vertical, 8)
                             
-                            Text("종료 2개")
-                                .font(.system(size: 14))
-                                .foregroundColor(Color(hex: "EF4444"))
+                            if data.year != yearlyTotalStores.last?.year {
+                                Divider()
+                            }
                         }
                     }
-                    
-                    HStack {
-                        Text("2023년")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(Color(hex: "374151"))
-                        
-                        Spacer()
-                        
-                        HStack(spacing: 16) {
-                            Text("신규 12개")
-                                .font(.system(size: 14))
-                                .foregroundColor(Color(hex: "10B981"))
-                            
-                            Text("종료 3개")
-                                .font(.system(size: 14))
-                                .foregroundColor(Color(hex: "EF4444"))
+                }
+            } else {
+                let _ = print("⚠️ UI: 연도별 매장 현황 없음")
+                
+                Text("연도별 매장 정보가 없습니다.")
+                    .font(.callout)
+                    .foregroundColor(.secondary)
+                    .padding()
+            }
+            
+            // 2. 지역본부 (최신 연도)
+            if let storeInfo = franchise.storeInfo, storeInfo.regionalHeadquarters > 0 {
+                let _ = print("🖥️ UI: 지역본부 렌더링")
+                
+                DetailInfoCard(title: "지역본부", icon: "building.2") {
+                    InfoRow(
+                        label: "지역본부 수",
+                        value: "\(storeInfo.regionalHeadquarters)개"
+                    )
+                }
+            }
+            
+            // 3. 지역별 매장 분포 (최신 연도)
+            if !regionalStoresLatestYear.isEmpty {
+                let _ = print("🖥️ UI: 지역별 매장 분포 렌더링")
+                
+                DetailInfoCard(title: "지역별 매장 분포 (\(latestYear)년)", icon: "location") {
+                    VStack(spacing: 12) {
+                        ForEach(regionalStoresLatestYear, id: \.region) { data in
+                            RegionRow(
+                                region: data.region,
+                                totalStores: data.totalStores,
+                                directStores: data.directStores,
+                                franchiseStores: data.franchiseStores,
+                                isMain: data.totalStores >= 10
+                            )
                         }
+                    }
+                }
+            } else {
+                let _ = print("⚠️ UI: 지역별 매장 분포 없음")
+            }
+            
+            // 4. 매장 변동 현황
+            if !storeChanges.isEmpty {
+                let _ = print("🖥️ UI: 매장 변동 현황 렌더링")
+                
+                DetailInfoCard(title: "매장 변동 현황", icon: "chart.line.uptrend.xyaxis") {
+                    VStack(spacing: 12) {
+                        ForEach(storeChanges, id: \.year) { data in
+                            VStack(spacing: 8) {
+                                HStack {
+                                    Text("\(data.year)년")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(Color(hex: "374151"))
+                                    
+                                    Spacer()
+                                }
+                                
+                                HStack(spacing: 16) {
+                                    if data.newOpenings > 0 {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "plus.circle.fill")
+                                                .font(.system(size: 12))
+                                                .foregroundColor(Color(hex: "10B981"))
+                                            Text("신규 \(data.newOpenings)개")
+                                                .font(.system(size: 13))
+                                                .foregroundColor(Color(hex: "059669"))
+                                        }
+                                    }
+                                    
+                                    if data.contractCancellations > 0 {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "minus.circle.fill")
+                                                .font(.system(size: 12))
+                                                .foregroundColor(Color(hex: "EF4444"))
+                                            Text("해지 \(data.contractCancellations)개")
+                                                .font(.system(size: 13))
+                                                .foregroundColor(Color(hex: "DC2626"))
+                                        }
+                                    }
+                                    
+                                    if data.nameChanges > 0 {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "arrow.triangle.2.circlepath")
+                                                .font(.system(size: 12))
+                                                .foregroundColor(Color(hex: "F59E0B"))
+                                            Text("상호변경 \(data.nameChanges)개")
+                                                .font(.system(size: 13))
+                                                .foregroundColor(Color(hex: "D97706"))
+                                        }
+                                    }
+                                    
+                                    Spacer()
+                                }
+                            }
+                            .padding(.vertical, 8)
+                            
+                            if data.year != storeChanges.last?.year {
+                                Divider()
+                            }
+                        }
+                    }
+                }
+            } else {
+                let _ = print("⚠️ UI: 매장 변동 현황 없음")
+            }
+        }
+    }
+}
+
+// MARK: - 나머지 컴포넌트는 동일
+struct YearlyStoreItem: View {
+    let label: String
+    let count: Int
+    let color: Color
+    
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 12))
+                .foregroundColor(Color(hex: "6B7280"))
+            
+            Text("\(count)개")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(color.opacity(0.1))
+        )
+    }
+}
+
+struct RegionRow: View {
+    let region: String
+    let totalStores: Int
+    let directStores: Int
+    let franchiseStores: Int
+    let isMain: Bool
+    
+    var body: some View {
+        HStack {
+            Text(region)
+                .font(.system(size: 14, weight: isMain ? .semibold : .regular))
+                .foregroundColor(isMain ? Color(hex: "1E40AF") : Color(hex: "6B7280"))
+            
+            Spacer()
+            
+            HStack(spacing: 12) {
+                HStack(spacing: 4) {
+                    Text("전체")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: "6B7280"))
+                    Text("\(totalStores)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Color(hex: "1F2937"))
+                }
+                
+                if directStores > 0 {
+                    HStack(spacing: 4) {
+                        Text("직영")
+                            .font(.system(size: 11))
+                            .foregroundColor(Color(hex: "10B981"))
+                        Text("\(directStores)")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color(hex: "059669"))
+                    }
+                }
+                
+                if franchiseStores > 0 {
+                    HStack(spacing: 4) {
+                        Text("가맹")
+                            .font(.system(size: 11))
+                            .foregroundColor(Color(hex: "7C3AED"))
+                        Text("\(franchiseStores)")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color(hex: "6D28D9"))
                     }
                 }
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isMain ? Color(hex: "EFF6FF") : Color.clear)
+        )
     }
 }
 
 // MARK: - 비용 컨텐츠
 struct CostContent: View {
-    let franchise: FranchiseData
+    let franchise: FranchiseDetailData
     
     var body: some View {
         VStack(spacing: 16) {
-            // 초기 투자 비용
-            DetailInfoCard(title: "초기 투자 비용", icon: "dollarsign.circle") {
-                VStack(spacing: 12) {
-                    CostRow(label: "가입비(가맹비)", amount: "5000")
-                    CostRow(label: "교육비", amount: "1000")
-                    CostRow(label: "보증금", amount: "10000")
-                    CostRow(label: "기타비용", amount: "2000")
-                    
-                    Divider()
-                        .background(Color(hex: "E5E7EB"))
-                        .padding(.vertical, 8)
-                    
-                    CostRow(
-                        label: "총 초기 비용",
-                        amount: "18000",
-                        isTotal: true
-                    )
-                }
-            }
-            
-            // 인테리어 비용
-            DetailInfoCard(title: "인테리어 비용", icon: "hammer") {
-                VStack(spacing: 12) {
-                    InfoRow(label: "기준점포면적", value: "33㎡")
-                    InfoRow(label: "단위면적당 비용", value: "300천원/3.3㎡")
-                    CostRow(
-                        label: "총 인테리어 비용",
-                        amount: "3000",
-                        isTotal: true
-                    )
-                }
-            }
-            
-            // 보증금 정보
-            DetailInfoCard(title: "보증금 정보", icon: "shield") {
+            if let costInfo = franchise.costInfo {
+                // 초기 투자 비용 카드 (재무 스타일)
+                CostYearCard(
+                    title: "초기 투자 비용",
+                    icon: "dollarsign.circle",
+                    items: [
+                        CostItem(label: "가입비(가맹비)", value: costInfo.joinFee, color: Color(hex: "10B981")),
+                        CostItem(label: "교육비", value: costInfo.educationFee, color: Color(hex: "3B82F6")),
+                        CostItem(label: "보증금", value: costInfo.securityDeposit, color: Color(hex: "F59E0B")),
+                        CostItem(label: "기타비용", value: costInfo.otherCosts, color: Color(hex: "8B5CF6"))
+                    ],
+                    totalLabel: "총 초기 비용",
+                    totalValue: costInfo.totalInitialCost
+                )
+                
+                // 인테리어 비용 카드 (재무 스타일)
+                CostYearCard(
+                    title: "인테리어 비용",
+                    icon: "hammer",
+                    items: [
+                        CostItem(label: "기준점포면적", value: "\(costInfo.standardArea)㎡", color: Color(hex: "10B981"), isArea: true),
+                        CostItem(label: "단위면적당 비용", value: "\(costInfo.interiorCostPerArea)/3.3㎡", color: Color(hex: "3B82F6"))
+                    ],
+                    totalLabel: "총 인테리어 비용",
+                    totalValue: costInfo.interiorCost
+                )
+                
+                // 보증금 정보 카드 (재무 스타일)
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(hex: "EFF6FF"))
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(Color(hex: "1F2937"))
                     
-                    HStack {
-                        Text("예치제")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(Color(hex: "1E40AF"))
+                    VStack(spacing: 20) {
+                        // 헤더
+                        HStack {
+                            HStack(spacing: 8) {
+                                Image(systemName: "shield")
+                                    .font(.system(size: 16))
+                                    .foregroundColor(Color(hex: "60A5FA"))
+                                
+                                Text("보증금 정보")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundColor(.white)
+                            }
+                            
+                            Spacer()
+                            
+                            // 단위 배지
+                            Text("단위: 천원")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(Color(hex: "60A5FA"))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(Color(hex: "1E3A8A").opacity(0.3))
+                                )
+                        }
                         
-                        Spacer()
-                        
-                        Text("10000천원")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(Color(hex: "2563EB"))
+                        // 보증금 내용
+                        HStack {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(Color(hex: "F59E0B"))
+                                    .frame(width: 8, height: 8)
+                                
+                                Text(costInfo.depositInfo.depositType)
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(Color(hex: "D1D5DB"))
+                            }
+                            
+                            Spacer()
+                            
+                            Text(formatAmount(costInfo.depositInfo.depositAmount))
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(.white)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color(hex: "374151"))
+                        )
                     }
-                    .padding(16)
+                    .padding(20)
                 }
             }
             
-            // 계약 조건
-            DetailInfoCard(title: "계약 조건", icon: "clock") {
-                HStack(spacing: 16) {
-                    VStack {
-                        InfoRow(label: "최초 계약기간", value: "3년")
-                    }
+            // 계약 조건 카드
+            if let contractInfo = franchise.contractInfo {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(Color(hex: "1F2937"))
                     
-                    VStack {
-                        InfoRow(label: "연장 계약기간", value: "2년")
+                    VStack(spacing: 20) {
+                        // 헤더
+                        HStack {
+                            HStack(spacing: 8) {
+                                Image(systemName: "clock")
+                                    .font(.system(size: 16))
+                                    .foregroundColor(Color(hex: "60A5FA"))
+                                
+                                Text("계약 조건")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundColor(.white)
+                            }
+                            
+                            Spacer()
+                        }
+                        
+                        // 계약 기간
+                        HStack(spacing: 12) {
+                            // 최초 계약기간
+                            VStack(spacing: 8) {
+                                HStack(spacing: 8) {
+                                    Circle()
+                                        .fill(Color(hex: "10B981"))
+                                        .frame(width: 8, height: 8)
+                                    
+                                    Text("최초 계약기간")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(Color(hex: "D1D5DB"))
+                                    
+                                    Spacer()
+                                }
+                                
+                                Text("\(contractInfo.initialPeriodYears)년")
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                            }
+                            .padding(16)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(Color(hex: "374151"))
+                            )
+                            
+                            // 연장 계약기간
+                            VStack(spacing: 8) {
+                                HStack(spacing: 8) {
+                                    Circle()
+                                        .fill(Color(hex: "3B82F6"))
+                                        .frame(width: 8, height: 8)
+                                    
+                                    Text("연장 계약기간")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(Color(hex: "D1D5DB"))
+                                    
+                                    Spacer()
+                                }
+                                
+                                Text("\(contractInfo.extensionPeriodYears)년")
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                            }
+                            .padding(16)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(Color(hex: "374151"))
+                            )
+                        }
                     }
+                    .padding(20)
                 }
             }
         }
     }
 }
 
-// MARK: - 공통 컴포넌트들
+// MARK: - 비용 카드 (재무 스타일)
+struct CostYearCard: View {
+    let title: String
+    let icon: String
+    let items: [CostItem]
+    let totalLabel: String
+    let totalValue: String
+    
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(hex: "1F2937"))
+            
+            VStack(spacing: 20) {
+                // 헤더
+                HStack {
+                    HStack(spacing: 8) {
+                        Image(systemName: icon)
+                            .font(.system(size: 16))
+                            .foregroundColor(Color(hex: "60A5FA"))
+                        
+                        Text(title)
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(.white)
+                    }
+                    
+                    Spacer()
+                    
+                    // 단위 배지
+                    Text("단위: 천원")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(Color(hex: "60A5FA"))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color(hex: "1E3A8A").opacity(0.3))
+                        )
+                }
+                
+                // 비용 항목들
+                VStack(spacing: 12) {
+                    ForEach(items) { item in
+                        CostItemRow(item: item)
+                    }
+                    
+                    // 구분선
+                    Divider()
+                        .background(Color(hex: "4B5563"))
+                        .padding(.vertical, 4)
+                    
+                    // 총 비용
+                    HStack {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(Color(hex: "EC4899"))
+                                .frame(width: 8, height: 8)
+                            
+                            Text(totalLabel)
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(.white)
+                        }
+                        
+                        Spacer()
+                        
+                        Text(formatAmount(totalValue))
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(Color(hex: "EC4899"))
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color(hex: "374151"))
+                    )
+                }
+            }
+            .padding(20)
+        }
+    }
+}
+
+// MARK: - 비용 항목
+struct CostItem: Identifiable {
+    let id = UUID()
+    let label: String
+    let value: String
+    let color: Color
+    var isArea: Bool = false  // 면적 표시용 (천원 안 붙임)
+}
+
+// MARK: - 비용 항목 Row
+struct CostItemRow: View {
+    let item: CostItem
+    
+    var body: some View {
+        HStack {
+            // 라벨
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(item.color)
+                    .frame(width: 8, height: 8)
+                
+                Text(item.label)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(Color(hex: "D1D5DB"))
+            }
+            
+            Spacer()
+            
+            // 값 (면적이 아니면 formatAmount, 면적이면 그대로)
+            Text(item.isArea ? item.value : formatAmount(item.value))
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(hex: "374151"))
+        )
+    }
+}
+
+
+// MARK: - 정보 카드
 struct DetailInfoCard<Content: View>: View {
     let title: String
     let icon: String
@@ -631,35 +1215,27 @@ struct DetailInfoCard<Content: View>: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color(hex: "EFF6FF"))
-                        .frame(width: 32, height: 32)
-                    
-                    Image(systemName: icon)
-                        .font(.system(size: 16))
-                        .foregroundColor(Color(hex: "2563EB"))
-                }
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(Color(hex: "2563EB"))
                 
                 Text(title)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: 16, weight: .bold))
                     .foregroundColor(Color(hex: "1F2937"))
-                
-                Spacer()
             }
             
             content
         }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.white)
-                .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
-        )
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white)
+        .cornerRadius(12)
+        .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
     }
 }
 
+// MARK: - 정보 행
 struct InfoRow: View {
     let label: String
     let value: String
@@ -680,93 +1256,26 @@ struct InfoRow: View {
     }
 }
 
-struct CostRow: View {
-    let label: String
-    let amount: String
-    let isTotal: Bool
-    
-    init(label: String, amount: String, isTotal: Bool = false) {
-        self.label = label
-        self.amount = amount
-        self.isTotal = isTotal
-    }
-    
-    var body: some View {
-        HStack {
-            Text(label)
-                .font(.system(size: isTotal ? 16 : 14, weight: isTotal ? .bold : .regular))
-                .foregroundColor(isTotal ? Color(hex: "2563EB") : Color(hex: "6B7280"))
-            
-            Spacer()
-            
-            Text("\(formatAmount(amount))천원")
-                .font(.system(size: isTotal ? 18 : 14, weight: .bold))
-                .foregroundColor(isTotal ? Color(hex: "2563EB") : Color(hex: "1F2937"))
-        }
-    }
-}
-
+// MARK: - 통계 카드
 struct StatCard: View {
     let value: String
     let label: String
     let color: Color
     
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(color.opacity(0.1))
+        VStack(spacing: 8) {
+            Text(value)
+                .font(.system(size: 24, weight: .bold))
+                .foregroundColor(color)
             
-            VStack(spacing: 4) {
-                Text(value)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(color)
-                
-                Text(label)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(Color(hex: "6B7280"))
-            }
-            .padding(16)
+            Text(label)
+                .font(.system(size: 12))
+                .foregroundColor(Color(hex: "6B7280"))
         }
-    }
-}
-
-struct RegionRow: View {
-    let region: String
-    let stores: String
-    let isMain: Bool
-    
-    var body: some View {
-        HStack {
-            Text(region)
-                .font(.system(size: 14, weight: isMain ? .semibold : .regular))
-                .foregroundColor(isMain ? Color(hex: "1E40AF") : Color(hex: "6B7280"))
-            
-            Spacer()
-            
-            Text("\(stores)개")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(isMain ? Color(hex: "2563EB") : Color(hex: "1F2937"))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isMain ? Color(hex: "EFF6FF") : Color.clear)
-        )
-    }
-}
-
-// MARK: - 유틸리티 함수
-func formatAmount(_ amount: String) -> String {
-    guard let number = Int(amount) else { return amount }
-    
-    switch number {
-    case 1_000_000...:
-        return "\(number / 1_000_000)억"
-    case 10_000...:
-        return "\(number / 10_000)만"
-    default:
-        return "\(number)"
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(color.opacity(0.1))
+        .cornerRadius(8)
     }
 }
 
@@ -776,227 +1285,14 @@ enum DetailTab: CaseIterable {
     case financial
     case stores
     case costs
-}
-
-// MARK: - 프리뷰
-struct FranchiseDetailView_Previews: PreviewProvider {
-    static var previews: some View {
-        Group {
-            // 세로 모드 프리뷰 (iPhone)
-            FranchiseDetailView(
-                franchiseId: 1,
-                onBackClick: {
-                    print("Back clicked")
-                }
-            )
-            .previewDevice("iPhone 15 Pro")
-            .previewDisplayName("iPhone 세로")
-            
-            // 가로 모드 프리뷰 (iPhone)
-            FranchiseDetailView(
-                franchiseId: 2,
-                onBackClick: {
-                    print("Back clicked")
-                }
-            )
-            .previewDevice("iPhone 15 Pro")
-            .previewInterfaceOrientation(.landscapeLeft)
-            .previewDisplayName("iPhone 가로")
-            
-            // iPad 프리뷰
-            FranchiseDetailView(
-                franchiseId: 3,
-                onBackClick: {
-                    print("Back clicked")
-                }
-            )
-            .previewDevice("iPad Air (5th generation)")
-            .previewDisplayName("iPad")
-            
-            // 다크 모드 프리뷰
-            FranchiseDetailView(
-                franchiseId: 4,
-                onBackClick: {
-                    print("Back clicked")
-                }
-            )
-            .previewDevice("iPhone 15 Pro")
-            .preferredColorScheme(.dark)
-            .previewDisplayName("다크 모드")
-        }
-    }
-}
-
-// MARK: - 개별 컴포넌트 프리뷰
-struct LargeHeaderView_Previews: PreviewProvider {
-    static var previews: some View {
-        LargeHeaderView(
-            franchise: FranchiseData.mockData[0],
-            onBackClick: { print("Back clicked") }
-        )
-        .frame(height: 200)
-        .previewDisplayName("대형 헤더")
-    }
-}
-
-struct TabSection_Previews: PreviewProvider {
-    @State static var selectedTab: DetailTab = .overview
     
-    static var previews: some View {
-        TabSection(
-            selectedTab: .constant(.overview),
-            onTabSelected: { tab in
-                print("Tab selected: \(tab)")
-            }
-        )
-        .previewDisplayName("탭 섹션")
-    }
-}
-
-struct OverviewContent_Previews: PreviewProvider {
-    static var previews: some View {
-        ScrollView {
-            OverviewContent(franchise: FranchiseData.mockData[0])
-                .padding(16)
-        }
-        .background(Color(UIColor.systemGroupedBackground))
-        .previewDisplayName("개요 컨텐츠")
-    }
-}
-
-struct FinancialContent_Previews: PreviewProvider {
-    static var previews: some View {
-        ScrollView {
-            FinancialContent(franchise: FranchiseData.mockData[1])
-                .padding(16)
-        }
-        .background(Color(UIColor.systemGroupedBackground))
-        .previewDisplayName("재무 컨텐츠")
-    }
-}
-
-struct StoreContent_Previews: PreviewProvider {
-    static var previews: some View {
-        ScrollView {
-            StoreContent(franchise: FranchiseData.mockData[2])
-                .padding(16)
-        }
-        .background(Color(UIColor.systemGroupedBackground))
-        .previewDisplayName("매장 컨텐츠")
-    }
-}
-
-struct CostContent_Previews: PreviewProvider {
-    static var previews: some View {
-        ScrollView {
-            CostContent(franchise: FranchiseData.mockData[3])
-                .padding(16)
-        }
-        .background(Color(UIColor.systemGroupedBackground))
-        .previewDisplayName("비용 컨텐츠")
-    }
-}
-
-struct DetailInfoCard_Previews: PreviewProvider {
-    static var previews: some View {
-        VStack(spacing: 16) {
-            DetailInfoCard(title: "기본 정보", icon: "info.circle") {
-                VStack(spacing: 12) {
-                    InfoRow(label: "상호/브랜드", value: "맥도날드")
-                    InfoRow(label: "대표자", value: "김철수")
-                    InfoRow(label: "업종", value: "양식")
-                }
-            }
-            
-            DetailInfoCard(title: "매장 현황", icon: "storefront") {
-                let columns = Array(repeating: GridItem(.flexible()), count: 2)
-                LazyVGrid(columns: columns, spacing: 12) {
-                    StatCard(
-                        value: "450",
-                        label: "전체 매장",
-                        color: Color(hex: "2563EB")
-                    )
-                    StatCard(
-                        value: "50",
-                        label: "직영점",
-                        color: Color(hex: "10B981")
-                    )
-                }
-            }
-        }
-        .padding()
-        .background(Color(UIColor.systemGroupedBackground))
-        .previewDisplayName("정보 카드")
-    }
-}
-
-struct StatCard_Previews: PreviewProvider {
-    static var previews: some View {
-        HStack(spacing: 16) {
-            StatCard(
-                value: "450",
-                label: "전체 매장",
-                color: Color(hex: "2563EB")
-            )
-            
-            StatCard(
-                value: "50",
-                label: "직영점",
-                color: Color(hex: "10B981")
-            )
-            
-            StatCard(
-                value: "400",
-                label: "가맹점",
-                color: Color(hex: "7C3AED")
-            )
-        }
-        .padding()
-        .previewDisplayName("통계 카드")
-    }
-}
-
-// MARK: - 로딩 및 에러 상태 프리뷰
-struct LoadingErrorStates_Previews: PreviewProvider {
-    static var previews: some View {
-        Group {
-            // 로딩 상태
-            VStack {
-                ProgressView()
-                    .scaleEffect(1.5)
-                Text("프랜차이즈 정보를 불러오는 중...")
-                    .font(.callout)
-                    .foregroundColor(.secondary)
-                    .padding(.top)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(UIColor.systemBackground))
-            .previewDisplayName("로딩 상태")
-            
-            // 에러 상태
-            VStack(spacing: 16) {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 64))
-                    .foregroundColor(.orange)
-                
-                Text("프랜차이즈 정보를 찾을 수 없습니다.")
-                    .font(.title3)
-                    .fontWeight(.medium)
-                
-                Text("네트워크 연결을 확인해주세요.")
-                    .font(.callout)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                
-                Button("뒤로 가기") {
-                    print("Back clicked")
-                }
-                .buttonStyle(.bordered)
-            }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(UIColor.systemBackground))
-            .previewDisplayName("에러 상태")
+    var displayName: String {
+        switch self {
+        case .overview: return "개요"
+        case .financial: return "재무"
+        case .stores: return "매장"
+        case .costs: return "비용"
         }
     }
 }
+
