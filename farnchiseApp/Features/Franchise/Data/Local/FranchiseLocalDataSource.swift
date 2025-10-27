@@ -106,43 +106,54 @@ class FranchiseLocalDataSource {
         
         return paged.map { $0.toDomainModel() }
     }
-    
-    /// 프랜차이즈 검색
+
     func searchFranchises(
-        query: String,
-        page: Int,
-        size: Int = 20,
-        sortOrder: String = "desc"
-    ) -> [FranchiseData] {
-        print("🔍 [LocalDataSource] 검색: query=\(query), page=\(page)")
-        
-        guard let realm = try? Realm() else { return [] }
-        
-        // 이름으로 검색 (대소문자 구분 없음)
-        let filtered = realm.objects(FranchiseRealmModel.self)
-            .filter("name CONTAINS[c] %@", query)
-        
-        // 정렬
-        let sorted: Results<FranchiseRealmModel>
-        switch sortOrder {
-        case "desc":
-            sorted = filtered.sorted(byKeyPath: "createdAt", ascending: false)
-        case "asc":
-            sorted = filtered.sorted(byKeyPath: "createdAt", ascending: true)
-        case "popularity":
-            sorted = filtered.sorted(byKeyPath: "totalStores", ascending: false)
-        case "name":
-            sorted = filtered.sorted(byKeyPath: "name", ascending: true)
-        default:
-            sorted = filtered.sorted(byKeyPath: "createdAt", ascending: false)
-        }
-        
-        // 페이징
-        let offset = (page - 1) * size
-        let paged = Array(sorted.dropFirst(offset).prefix(size))
-        
-        return paged.map { $0.toDomainModel() }
-    }
+           query: String,
+           page: Int,
+           size: Int = 20,
+           sortOrder: String = "desc"
+       ) -> [FranchiseData] {
+           print("🔍 [LocalDataSource] 검색: query=\(query), page=\(page)")
+           
+           guard let realm = try? Realm() else { return [] }
+           
+           // ✅ brandName으로 검색 (대소문자 구분 없음)
+           let filtered = realm.objects(FranchiseRealmModel.self)
+               .filter("brandName CONTAINS[c] %@", query)
+           
+           // 정렬
+           let sorted: Results<FranchiseRealmModel>
+           switch sortOrder {
+           case "desc":
+               sorted = filtered.sorted(byKeyPath: "createdAt", ascending: false)
+           case "asc":
+               sorted = filtered.sorted(byKeyPath: "createdAt", ascending: true)
+           case "popularity":
+               sorted = filtered.sorted(byKeyPath: "totalStores", ascending: false)
+           case "name":
+               sorted = filtered.sorted(byKeyPath: "brandName", ascending: true)
+           default:
+               sorted = filtered.sorted(byKeyPath: "createdAt", ascending: false)
+           }
+           
+           // 페이징
+           let offset = (page - 1) * size
+           let paged = Array(sorted.dropFirst(offset).prefix(size))
+           
+           return paged.map { $0.toDomainModel() }
+       }
+       
+       // ✅ 새로 추가: 검색 결과 총 개수
+       func getSearchCount(query: String) -> Int {
+           guard let realm = try? Realm() else { return 0 }
+           
+           let count = realm.objects(FranchiseRealmModel.self)
+               .filter("brandName CONTAINS[c] %@", query)
+               .count
+           
+           print("📊 [LocalDataSource] 검색 결과 총 개수: \(count)개 (query: \(query))")
+           return count
+       }
     
     /// 특정 ID의 프랜차이즈 조회
     func getFranchiseById(id: Int) -> FranchiseData? {

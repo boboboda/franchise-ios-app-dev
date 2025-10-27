@@ -31,20 +31,34 @@ struct FranchiseListView: View {
     }
     
     var filteredFranchises: [FranchiseData] {
+        // ✅ 검색 중일 때는 View 필터링 하지 않음
+        if !searchText.isEmpty {
+            // ViewModel에서 이미 검색된 결과를 그대로 사용
+            return viewModel.franchises.sorted { (first, second) in
+                switch sortOption {
+                case .recent:
+                    return first.createdAt > second.createdAt
+                case .alphabetical:
+                    return first.brandName < second.brandName  // name → brandName
+                case .popularityDesc:
+                    return first.totalStores > second.totalStores
+                case .ratingDesc:
+                    return first.totalStores > second.totalStores
+                }
+            }
+        }
+        
+        // ✅ 일반 목록 조회 시에만 카테고리 필터링
         let categoryFiltered = selectedCategory == "전체"
-        ? viewModel.franchises
-        : viewModel.franchises.filter { $0.category == selectedCategory }
+            ? viewModel.franchises
+            : viewModel.franchises.filter { $0.category == selectedCategory }
         
-        let searchFiltered = searchText.isEmpty
-        ? categoryFiltered
-        : categoryFiltered.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
-        
-        return searchFiltered.sorted { (first, second) in
+        return categoryFiltered.sorted { (first, second) in
             switch sortOption {
             case .recent:
                 return first.createdAt > second.createdAt
             case .alphabetical:
-                return first.name < second.name
+                return first.brandName < second.brandName
             case .popularityDesc:
                 return first.totalStores > second.totalStores
             case .ratingDesc:
