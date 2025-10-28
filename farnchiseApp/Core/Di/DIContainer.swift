@@ -110,22 +110,9 @@ class DIContainer {
         print("=====================")
     }
     
-    // MARK: - Factory Methods (ViewModels)
+
     
-    /// AuthViewModel 생성
-    @MainActor
-    func makeAuthViewModel() -> AuthViewModel {
-        return AuthViewModel(
-            authUseCases: authContainer.getAuthUseCases(),
-            authRepository: authContainer.getAuthRepository()
-        )
-    }
-    
-    /// ✅ FranchiseViewModel 생성
-    @MainActor
-    func makeFranchiseViewModel() -> FranchiseViewModel {
-        return franchiseContainer.makeFranchiseViewModel()
-    }
+
     
     // MARK: - Development Helpers
     
@@ -148,5 +135,27 @@ class DIContainer {
         franchiseContainer.cleanup()  // ✅ 추가
         
         print("✅ DIContainer 정리 완료")
+    }
+    
+    // MARK: - Factory Methods (ViewModels)
+    
+    @MainActor
+    func makeAuthViewModel() -> AuthViewModel {
+        return AuthViewModel(
+            authUseCases: authContainer.getAuthUseCases(),
+            authRepository: authContainer.getAuthRepository()
+        )
+    }
+
+    /// FranchiseViewModel 생성
+    @MainActor
+    func makeFranchiseViewModel() -> FranchiseViewModel {
+        return franchiseContainer.makeFranchiseViewModel()
+    }
+
+    /// ✅ FranchiseFilterViewModel 생성 (새로 추가)
+    @MainActor
+    func makeFranchiseFilterViewModel() -> FranchiseFilterViewModel {
+        return franchiseContainer.makeFranchiseFilterViewModel()
     }
 }

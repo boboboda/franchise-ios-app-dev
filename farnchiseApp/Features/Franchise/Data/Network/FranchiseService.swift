@@ -49,7 +49,7 @@ class FranchiseService: FranchiseServiceProtocol {
             return decoded
         }
     
-    private let networkManager: NetworkManager
+    let networkManager: NetworkManager
     
     init(networkManager: NetworkManager) {
         self.networkManager = networkManager
